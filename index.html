@@ -836,7 +836,7 @@ body.mob #home .hbas{padding:6px 0 4px}
  <div id="crumbs"></div>
  <div class="sp"></div>
  <nav aria-label="Navigation principale"><button data-go="">Carte</button><button data-go="pres">Près de moi</button><button data-go="liste">Sommets</button><button data-go="rando">Randonnées</button><button data-go="voies">Escalade</button><button data-go="carnet">Mon carnet</button><button data-go="amis">Amis</button></nav>
- <div id="gs"><input id="gsi" type="search" placeholder="Chercher (sommet, sentier)…" aria-label="Chercher un sommet ou un sentier" autocomplete="off"><div id="gsr" role="listbox"></div></div>
+ <div id="gs"><input id="gsi" type="search" placeholder="Chercher" aria-label="Chercher un sommet ou un sentier" autocomplete="off"><div id="gsr" role="listbox"></div></div>
  <button id="lang" lang="en" title="English version" aria-label="Switch to English">English</button><button id="theme" title="Thème clair / sombre" aria-label="Thème Auto : changer de thème">◐</button>
  <button id="acct" data-go="compte" aria-label="Mon compte" title="Se connecter"></button>
 </header>
@@ -2367,7 +2367,7 @@ meLabel();
 // ================= VERSION TÉLÉPHONE : onglets, panneau glissant, boutons ronds =================
 const MQ=matchMedia('(max-width:760px)');let MOB=MQ.matches,SHEET='half',VO=0;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-function setMob(){MOB=MQ.matches;document.body.classList.toggle('mob',MOB);$('#gsi').placeholder=MOB?'Chercher':'Chercher (sommet, sentier)…';$('#hsi').placeholder=MOB?'Sommet, sentier ou falaise':'Chercher un sommet, un sentier ou une falaise';if(!MOB){document.body.classList.remove('ctrl');document.documentElement.style.removeProperty('--sheet');cam.clearViewOffset();VO=0}else setSheet(SHEET);resize()}
+function setMob(){MOB=MQ.matches;document.body.classList.toggle('mob',MOB);$('#hsi').placeholder=MOB?'Sommet, sentier ou falaise':'Chercher un sommet, un sentier ou une falaise';if(!MOB){document.body.classList.remove('ctrl');document.documentElement.style.removeProperty('--sheet');cam.clearViewOffset();VO=0}else setSheet(SHEET);resize()}
 MQ.addEventListener?MQ.addEventListener('change',setMob):MQ.addListener(setMob);
 const tabH=()=>$('#tabs').offsetHeight||60,availH=()=>innerHeight-56-tabH();
 function peekPx(){const t=$('#ph .t'),p=$('#panel');if(!t||!p.offsetHeight)return 120;const r=t.getBoundingClientRect(),q=p.getBoundingClientRect();return Math.max(96,Math.round(r.bottom-q.top+14))}
@@ -2583,7 +2583,7 @@ function routeStats(it){if(it._rs)return it._rs;const P=it.main||[],n=P.length,c
   return it._rs={P,cum,el,upA,dnA,L:cum[n-1]||0}}
 function nearOn(rs,lx,lz){let best=1e18,bi=0,bu=0;const P=rs.P;for(let i=0;i+1<P.length;i++){const ax=P[i].x,az=P[i].z,vx=P[i+1].x-ax,vz=P[i+1].z-az,l2=vx*vx+vz*vz||1e-9,u=Math.max(0,Math.min(1,((lx-ax)*vx+(lz-az)*vz)/l2)),dx=lx-(ax+vx*u),dz=lz-(az+vz*u),d=dx*dx+dz*dz;if(d<best){best=d;bi=i;bu=u}}
   return {d:Math.sqrt(best)/S,i:bi,u:bu,at:rs.cum[bi]+(rs.cum[bi+1]-rs.cum[bi])*bu}}
-function liveHud(){const P=LIVE.pos;if(!P)return;const box=$('#live'),M=$('#live .lv-main'),A=$('#live .lv-acts');const [x,z]=W2(P.lat,P.lon);
+function liveHud(){const P=LIVE.pos;if(!P)return;const box=$('#live'),B=$('#live .lv-main'),A=$('#live .lv-acts');const [x,z]=W2(P.lat,P.lon);
   const accTxt=`précision ± ${fmt(Math.round(P.acc))} m`;let html='',acts='';box.classList.remove('off');
   const inPatch=mg&&PATCH&&PATCH.inside(x,z);
   if(inPatch){const l=mg.worldToLocal(new THREE.Vector3(x,0,z)),it=curIt();
@@ -2603,7 +2603,7 @@ function liveHud(){const P=LIVE.pos;if(!P)return;const box=$('#live'),M=$('#live
   else{let nm=null;for(const m of M){const d=Math.hypot((m.lat-P.lat)*111.32,(m.lon-P.lon)*111.32*Math.cos(P.lat*D2R));if(!nm||d<nm.d)nm={m,d}}
     html=`<b>Ma position</b><div class="sub">${llTxt(P.lat,P.lon)} · ${accTxt}</div>${nm?`<div>Sommet le plus proche : <b>${esc(nm.m.n)}</b> à ${nm.d<10?nm.d.toLocaleString('fr-CA',{maximumFractionDigits:1}):fmt(Math.round(nm.d))} km</div>`:''}`;
     if(nm&&nm.d<6)acts=`<button data-lv="m${nm.m.id}">Ouvrir ${esc(nm.m.n)}</button>`}
-  M.innerHTML=html;A.innerHTML=acts;
+  B.innerHTML=html;A.innerHTML=acts;
   A.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{const v=b.dataset.lv;if(v==='rev'){LIVE.rev=!LIVE.rev;LIVE.done=false;liveHud();return}
     if(v[0]==='t'){const k=+v.slice(1);location.hash='m-'+cur.id+'/t-'+k;LIVE.follow=true;liveBtn();return}if(v[0]==='m'){location.hash='m-'+v.slice(1)}})}
 
