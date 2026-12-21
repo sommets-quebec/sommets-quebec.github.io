@@ -554,7 +554,7 @@ h2.s{font-size:16px;font-weight:700;margin:22px 0 8px}
 body.mob #top .logo{font-size:21px}
 
 .hero{background:#0f1d2e!important;color:#eef2f6;position:relative}
-.hero::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,29,46,.94) 0%,rgba(15,29,46,.72) 38%,rgba(15,29,46,.35) 70%,rgba(15,29,46,.55) 100%),url(hero.jpg) center 62%/cover no-repeat;pointer-events:none}
+.hero::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,29,46,.94) 0%,rgba(15,29,46,.72) 38%,rgba(15,29,46,.35) 70%,rgba(15,29,46,.55) 100%),url(hero.jpg) center/cover no-repeat;pointer-events:none}
 .hero>*{position:relative}
 @media(max-width:900px){.hero::before{background-image:linear-gradient(180deg,rgba(15,29,46,.94) 0%,rgba(15,29,46,.8) 45%,rgba(15,29,46,.45) 100%),url(hero-m.jpg)}}
 .hcred{position:absolute!important;right:12px;bottom:6px;font-size:11px;color:var(--mute);z-index:3;margin:0}
@@ -810,6 +810,24 @@ body.homefx.footopen #hfoot{visibility:visible;transition:transform .35s cubic-b
 #fab button[aria-expanded=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .tb a.rowa{color:inherit;text-decoration:none}
 .tb th .ths{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;text-align:inherit;cursor:pointer}
+/* accueil sur un seul écran, sans défilement (voir HOMEFX) */
+#home .scrolly{height:auto;min-height:100%;display:flex}
+#home .scrolly .stick{position:relative;top:auto;height:auto;min-height:0;flex:1;min-width:0;display:flex;overflow:visible}
+#home .scrolly .hero{flex:1;min-width:0;height:auto;display:flex;flex-direction:column}
+#home .hero .in{width:100%}
+#home #hfoot,#home #fxdown,#home .fxcards,#home .fxregions{display:none}
+#home .hbas{position:relative;margin-top:auto;padding:18px 0 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 18px}
+#home .hbas p{position:static!important;margin:0;text-align:left}
+#home .hleg{display:flex;gap:16px}
+#home .hleg button{border:0;background:none;color:#e4ebf2;text-decoration:underline;font:600 13px Barlow,sans-serif;padding:6px 0;cursor:pointer;text-shadow:0 1px 2px #000}
+body.mob #home .hleg button{min-height:44px}
+body.mob #home .hero{padding:16px 16px 0}
+body.mob #home .hero h1{font-size:clamp(32px,10vw,42px);margin-bottom:8px}
+body.mob #home .hero .lead{font-size:16px;line-height:1.42;margin-bottom:14px}
+body.mob #home .hsearch{margin-bottom:12px}
+body.mob #home .hbas{padding:6px 0 4px}
+#home .hbas .hleg{order:-1}
+@media(min-width:900px) and (min-height:720px){#home .rmregions{display:flex;flex-wrap:wrap;gap:8px;max-width:1240px;width:100%;margin:26px auto 0;position:relative}#home .rmregions h2{width:100%;font:700 20px 'Barlow Condensed',Barlow,sans-serif;margin:0;color:#fff}#home .rmregions button{border:1px solid #eef2f699;background:rgba(15,29,46,.55);color:#eef2f6;border-radius:3px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:14px}#home .rmregions button:hover{background:#eef2f6;color:#0f1d2e}}
 </style>
 </head>
 <body>
@@ -830,7 +848,7 @@ body.homefx.footopen #hfoot{visibility:visible;transition:transform .35s cubic-b
   <p class="lead">Les montagnes du Québec et de l'Est en 3D, réunies au même endroit : chaque sentier avec son profil, son dénivelé et son temps de marche, chaque voie d'escalade, l'état de la glace et les règles des parcs. Gratuit, sans compte obligatoire.</p>
   <div class="hsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="hsi" type="search" placeholder="Chercher un sommet, un sentier ou une falaise" aria-label="Chercher un sommet, un sentier ou une falaise" autocomplete="off"><div id="hsr" class="sres" role="listbox"></div></div>
   <div class="qa"><button data-go="">Ouvrir la carte 3D</button><button class="o" data-go="pres">Randonnées près de moi</button><button class="o" data-go="voies">Escalade</button></div>
- </div><div class="rmregions" id="rmregions"></div><p class="fxhint">Faites défiler pour survoler la montagne ↓</p><p class="hcred">Mont Washington en 3D, rendu par le site · images Copernicus Sentinel-2, EOX · sentiers © OpenStreetMap</p></div><div class="fxcards" id="fxcards"></div><div class="fxregions" id="fxregions"></div></div></div>
+ </div><div class="rmregions" id="rmregions"></div><div class="hbas"><p class="hcred">Carte 3D du site · images Copernicus Sentinel-2, EOX</p><p class="hleg"><button data-go="legal">Mentions légales</button><button data-go="contact">Nous joindre</button></p></div></div><div class="fxcards" id="fxcards"></div><div class="fxregions" id="fxregions"></div></div></div>
  <button class="fxdown" id="fxdown" aria-label="Afficher le pied de page" aria-expanded="false" aria-controls="hfoot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
  <div class="foot in" id="hfoot"><button class="lglink" data-go="legal">Mentions légales, conditions d'utilisation et confidentialité</button> · <button class="lglink" data-go="contact">Nous joindre</button><br>Relief : AWS Terrain Tiles (SRTM, USGS NED, CDEM). Images satellite : Copernicus Sentinel-2 (ESA), étés 2022 à 2024. Sentiers : © contributeurs OpenStreetMap (ODbL), via Overture Maps. Voies d'escalade : OpenBeta. Limites des régions : OpenStreetMap (ODbL) et Natural Earth. Temps de route approximatifs depuis Québec.</div>
 </main>
@@ -3134,7 +3152,8 @@ function fxRegionsPlace(){const R=HFX.regs;if(!R)return;const box=$('#fxregions'
   for(const q of P)q.o.b.style.transform=`translate(${q.x.toFixed(0)}px,${Math.min(h-q.bh-(HFX.bot||8),q.y).toFixed(0)}px)`}
 function fxSatOverview(){if(HFX.sp)return;HFX.sp=1;for(const z of [5,6]){const n=2**z,x0=Math.floor(mxf(-83)*n),x1=Math.floor(mxf(-56)*n),y0=Math.floor(myf(56)*n),y1=Math.floor(myf(38)*n);for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)satReq(z,x,y,2)}}
 function fxLoadRegions(){if(HFX.rd||HFX.rdp)return;HFX.rdp=fetch('data/regions.json').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;HFX.rd=d;if(HFX.regs){HFX.regs=null;const fr=$('#fxregions');if(fr)fr.innerHTML='';if(HFX.on&&HFX.z>0){fxRegions();kick(400)}}}).catch(()=>{HFX.rdp=null})}
-function homeFxStart(){if(HFX.on||matchMedia('(prefers-reduced-motion: reduce)').matches)return;HFX.on=true;fxLoadRegions();document.body.classList.add('homefx');setBg();HFX.prevMode=mode;fxCards();
+const HOMEFX=false;   // accueil sur un seul écran : ni défilement ni animation 3D (true = ancienne animation, avec son ancien style)
+function homeFxStart(){if(!HOMEFX||HFX.on||matchMedia('(prefers-reduced-motion: reduce)').matches)return;HFX.on=true;fxLoadRegions();document.body.classList.add('homefx');setBg();HFX.prevMode=mode;fxCards();
   HFX.pr=renderer.getPixelRatio();const lim=matchMedia('(pointer:coarse)').matches?(Math.min(innerWidth,innerHeight)<600?1:1.2):1.5;if(HFX.pr>lim){renderer.setPixelRatio(lim);resize()}
   const go=()=>{ctl.enabled=false;if(mode!=='sat')setMode('sat');HFX.c=HFX.p;fxPose(HFX.c);document.body.classList.add('fxlive')};
   if(!HFX.loading){HFX.loading=true;const m=M.find(x=>x.id==='washington');showMountain(m,true,true).then(()=>{if(!HFX.on)return;HFX.ready=true;go();setTimeout(fxSatOverview,2500)}).catch(()=>{HFX.loading=false})}
@@ -3155,7 +3174,7 @@ function fxPose(p){if(!cineArgs)return;const A=cineArgs,n=FXSEQ.length,u=fxU(p);
   if(HFX.from){const k=fxE(fxC((performance.now()-HFX.from.s)/900));v[0].lerpVectors(HFX.from.p,v[0],k);v[1].lerpVectors(HFX.from.t,v[1],k);if(k>=1)HFX.from=null}
   cam.position.copy(v[0]);ctl.target.copy(v[1]);cam.lookAt(v[1])}
 function homeFxStep(){if(!HFX.ready||HFX.user)return;const dlt=HFX.p-HFX.c;if(Math.abs(dlt)<2e-5&&!HFX.from)return;HFX.c+=dlt*0.085;fxPose(HFX.c);kick(200)}
-function homeFxUpd(){const sc=$('#scrolly'),H=$('#home');if(!sc)return;const vh=H.clientHeight,tot=sc.offsetHeight-vh,p=fxC(H.scrollTop/Math.max(1,tot));HFX.p=p;
+function homeFxUpd(){if(!HOMEFX)return;const sc=$('#scrolly'),H=$('#home');if(!sc)return;const vh=H.clientHeight,tot=sc.offsetHeight-vh,p=fxC(H.scrollTop/Math.max(1,tot));HFX.p=p;
   const n=FXSEQ.length,u=fxU(p);sc.style.setProperty('--fx1',fxC(u/0.6).toFixed(3));sc.classList.toggle('gone',u/0.6>=0.97);
   document.querySelectorAll('#fxcards .fxc').forEach(c=>{const i=+c.dataset.i,l=u-i,o=fxC((l-0.12)/0.1)*(i===n-1?1:fxC((0.92-l)/0.1));c.style.opacity=o.toFixed(3);c.style.transform=`translateY(${((1-o)*24).toFixed(1)}px)`;c.style.visibility=o>0.01?'visible':'hidden'});
   const lock=p>0.997,was=!!HFX.lk;HFX.lk=lock;document.body.classList.toggle('fxlock',lock);if(!lock)fxFoot(false);
