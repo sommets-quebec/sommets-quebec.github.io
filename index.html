@@ -815,7 +815,7 @@ body.homefx.footopen #hfoot{visibility:visible;transition:transform .35s cubic-b
 #home .scrolly .stick{position:relative;top:auto;height:auto;min-height:0;flex:1;min-width:0;display:flex;overflow:visible}
 #home .scrolly .hero{flex:1;min-width:0;height:auto;display:flex;flex-direction:column}
 #home .hero .in{width:100%}
-#home #hfoot,#home #fxdown,#home .fxcards,#home .fxregions{display:none}
+#home #fxdown,#home .fxcards,#home .fxregions{display:none}
 #home .hbas{position:relative;margin-top:auto;padding:18px 0 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 18px}
 #home .hbas p{position:static!important;margin:0;text-align:left}
 #home .hleg{display:flex;gap:16px}
@@ -828,9 +828,42 @@ body.mob #home .hsearch{margin-bottom:12px}
 body.mob #home .hbas{padding:6px 0 4px}
 #home .hbas .hleg{order:-1}
 @media(min-width:900px) and (min-height:720px){#home .rmregions{display:flex;flex-wrap:wrap;gap:8px;max-width:1240px;width:100%;margin:26px auto 0;position:relative}#home .rmregions h2{width:100%;font:700 20px 'Barlow Condensed',Barlow,sans-serif;margin:0;color:#fff}#home .rmregions button{border:1px solid #eef2f699;background:rgba(15,29,46,.55);color:#eef2f6;border-radius:3px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:14px}#home .rmregions button:hover{background:#eef2f6;color:#0f1d2e}}
+/* sous l'accueil : le but du site */
+#home .bcue{border:0;background:none;color:#fff;font:600 16px Barlow,sans-serif;display:flex;align-items:center;gap:6px;min-height:44px;padding:0;cursor:pointer;text-shadow:0 1px 2px #000}
+#home .bcue svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#home .bcue:hover{text-decoration:underline}
+#home #but{background:var(--bg);padding:76px 24px 64px;outline:none}
+#but .btop{display:grid;grid-template-columns:1.1fr 1fr;gap:20px 56px;align-items:end}
+#home #but h2{font-size:clamp(36px,4.6vw,62px);line-height:.98;max-width:none;margin:0;text-wrap:balance}
+#but p{margin:0;font-size:17px;line-height:1.55;max-width:60ch}
+#but h3{font:700 24px/1.1 'Barlow Condensed',Barlow,sans-serif;margin:0 0 8px}
+#but .bprof{position:relative;height:clamp(150px,24vw,290px);margin-top:44px}
+#but .bprof svg{display:block;width:100%;height:100%;overflow:visible}
+#but .bprof .f{fill:var(--acc-v);opacity:.13}
+#but .bprof .l{fill:none;stroke:var(--acc-v);stroke-width:3.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#but .bprof i{position:absolute;left:var(--x);bottom:0;height:var(--y);width:0;border-left:2px solid var(--ink)}
+#but .bprof i:before{content:"";position:absolute;left:-8px;top:-7px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:var(--panel);border:3px solid var(--ink)}
+#but .bcols{display:grid;grid-template-columns:repeat(3,1fr)}
+#but .bcols>div{border-left:2px solid var(--ink);padding:22px 32px 4px 18px}
+#but .bcap{font-size:14px;color:var(--mute);margin-top:24px}
+#but .bend{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;margin-top:52px}
+#home #but .qa{margin-top:36px}
+#home #but .qa button:not(.o){background:#c2185b;border-color:#c2185b;color:#fff}
+#home #hfoot{padding:22px 24px 28px;max-width:1288px}
+body.mob #home .hbas .hleg{display:none}body.mob #home .bcue{order:-1}
+@media(max-width:760px){#home #but{padding:44px 16px 36px}#but .btop,#but .bcols,#but .bend{grid-template-columns:1fr}#but .bprof{margin-top:28px}#but .bprof i{display:none}#but .bcols{gap:22px;margin-top:24px}#but .bcols>div{border-left:0;padding:0}#but .bend{margin-top:36px}#home #hfoot{padding:18px 16px 24px}}
+/* téléphone : en-tête simple (logo, loupe, langue, compte) ; la recherche s'ouvre en touchant la loupe */
+body.mob #top .logo{flex:0 1 auto;margin-right:auto}
+body.mob #gs:not(:focus-within){flex:none;width:44px;min-width:44px}
+body.mob #gs:not(:focus-within) input{width:44px;padding:0;color:transparent;cursor:pointer;border-radius:3px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23536172' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E") center/22px no-repeat}
+body.mob #gs:not(:focus-within) input::placeholder{color:transparent}
+body.mob #gs:not(:focus-within) input::-webkit-search-cancel-button{display:none}
+body.mob:not(.map):not(.pg) #gs{display:none}
+:root[data-theme=dark] body.mob #gs:not(:focus-within) input{filter:brightness(1.5)}
 </style>
 </head>
-<body>
+<body><script>if(matchMedia('(max-width:760px)').matches)document.body.classList.add('mob')</script>
+
 <header id="top">
  <button class="logo" id="logo" aria-label="Sommets de l'Est, accueil"><svg class="mark" viewBox="0 0 32 22" aria-hidden="true"><path d="M1 21 12 3l5 8 3-4 11 14Z" fill="currentColor"/><path d="M20 7l3.6 4.7h-7.2Z" fill="var(--acc-v)"/></svg>Sommets de l'Est</button>
  <div id="crumbs"></div>
@@ -848,7 +881,21 @@ body.mob #home .hbas{padding:6px 0 4px}
   <p class="lead">Les montagnes du Québec et de l'Est en 3D, réunies au même endroit : chaque sentier avec son profil, son dénivelé et son temps de marche, chaque voie d'escalade, l'état de la glace et les règles des parcs. Gratuit, sans compte obligatoire.</p>
   <div class="hsearch" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="hsi" type="search" placeholder="Chercher un sommet, un sentier ou une falaise" aria-label="Chercher un sommet, un sentier ou une falaise" autocomplete="off"><div id="hsr" class="sres" role="listbox"></div></div>
   <div class="qa"><button data-go="">Ouvrir la carte 3D</button><button class="o" data-go="pres">Randonnées près de moi</button><button class="o" data-go="voies">Escalade</button></div>
- </div><div class="rmregions" id="rmregions"></div><div class="hbas"><p class="hcred">Carte 3D du site · images Copernicus Sentinel-2, EOX</p><p class="hleg"><button data-go="legal">Mentions légales</button><button data-go="contact">Nous joindre</button></p></div></div><div class="fxcards" id="fxcards"></div><div class="fxregions" id="fxregions"></div></div></div>
+ </div><div class="rmregions" id="rmregions"></div><div class="hbas"><p class="hcred">Carte 3D du site · images Copernicus Sentinel-2, EOX</p><button class="bcue" id="bcue">À quoi sert ce site ?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p class="hleg"><button data-go="legal">Mentions légales</button><button data-go="contact">Nous joindre</button></p></div></div><div class="fxcards" id="fxcards"></div><div class="fxregions" id="fxregions"></div></div></div>
+ <section id="but" aria-labelledby="butt" tabindex="-1"><div class="in">
+  <div class="btop"><h2 id="butt">Choisir la bonne montagne avant de partir</h2>
+  <p>C'est le but du site. Les renseignements sur une randonnée sont souvent éparpillés : une carte ici, un profil là, les règles du parc ailleurs. Nous les réunissons par sommet, sur une carte en relief, pour que vous sachiez à quoi vous attendre.</p></div>
+  <div class="bprof" aria-hidden="true"><svg viewBox="0 0 1000 200" preserveAspectRatio="none"><path class="f" d="M0 190L6 189L12 186L19 183L25 179L31 173L38 166L44 162L50 159L56 156L62 155L69 150L75 147L81 144L88 139L94 138L100 133L106 130L112 126L119 122L125 118L131 115L138 110L144 108L150 104L156 103L162 101L169 98L175 93L181 90L188 88L194 87L200 87L206 86L212 87L219 89L225 90L231 92L238 95L244 97L250 95L256 95L262 91L269 89L275 88L281 85L288 83L294 82L300 78L306 76L312 74L319 72L325 70L331 67L338 65L344 63L350 60L356 57L362 56L369 54L375 52L381 48L388 44L394 44L400 42L406 39L412 37L419 34L425 33L431 38L438 38L444 32L450 33L456 26L462 29L469 24L475 18L481 15L488 16L494 17L500 18L506 17L512 16L519 15L525 18L531 24L538 29L544 26L550 33L556 32L562 38L569 38L575 33L581 34L588 37L594 39L600 42L606 44L612 44L619 48L625 52L631 54L638 56L644 57L650 60L656 63L662 65L669 67L675 70L681 72L688 74L694 76L700 78L706 82L712 83L719 85L725 88L731 89L738 91L744 95L750 95L756 97L762 95L769 92L775 90L781 89L788 87L794 86L800 87L806 87L812 88L819 90L825 93L831 98L838 101L844 103L850 104L856 108L862 110L869 115L875 118L881 122L888 126L894 130L900 133L906 138L912 139L919 144L925 147L931 150L938 155L944 156L950 159L956 162L962 166L969 173L975 179L981 183L988 186L994 189L1000 190L1000 200L0 200Z"/><path class="l" d="M0 190L6 189L12 186L19 183L25 179L31 173L38 166L44 162L50 159L56 156L62 155L69 150L75 147L81 144L88 139L94 138L100 133L106 130L112 126L119 122L125 118L131 115L138 110L144 108L150 104L156 103L162 101L169 98L175 93L181 90L188 88L194 87L200 87L206 86L212 87L219 89L225 90L231 92L238 95L244 97L250 95L256 95L262 91L269 89L275 88L281 85L288 83L294 82L300 78L306 76L312 74L319 72L325 70L331 67L338 65L344 63L350 60L356 57L362 56L369 54L375 52L381 48L388 44L394 44L400 42L406 39L412 37L419 34L425 33L431 38L438 38L444 32L450 33L456 26L462 29L469 24L475 18L481 15L488 16L494 17L500 18L506 17L512 16L519 15L525 18L531 24L538 29L544 26L550 33L556 32L562 38L569 38L575 33L581 34L588 37L594 39L600 42L606 44L612 44L619 48L625 52L631 54L638 56L644 57L650 60L656 63L662 65L669 67L675 70L681 72L688 74L694 76L700 78L706 82L712 83L719 85L725 88L731 89L738 91L744 95L750 95L756 97L762 95L769 92L775 90L781 89L788 87L794 86L800 87L806 87L812 88L819 90L825 93L831 98L838 101L844 103L850 104L856 108L862 110L869 115L875 118L881 122L888 126L894 130L900 133L906 138L912 139L919 144L925 147L931 150L938 155L944 156L950 159L956 162L962 166L969 173L975 179L981 183L988 186L994 189L1000 190"/></svg><i style="--x:0;--y:5.0%"></i><i style="--x:33.333%;--y:66.4%"></i><i style="--x:66.667%;--y:66.4%"></i></div>
+  <div class="bcols">
+   <div><h3>Avant de partir</h3><p>Comparez les sommets, regardez le sentier en 3D et voyez sa longueur, son dénivelé, sa pente et le temps de marche. La météo du sommet et les règles du parc sont sur la même fiche.</p></div>
+   <div><h3>En chemin</h3><p>Suivez votre position sur la carte. Les sommets déjà ouverts restent disponibles sans réseau, et le tracé peut aller sur votre montre.</p></div>
+   <div><h3>De retour</h3><p>Cochez le sommet dans votre carnet, ajoutez vos notes et avancez dans un défi, seul ou avec vos amis.</p></div>
+  </div>
+  <p class="bcap">Profil réel : L'Acropole des draveurs, dans Charlevoix, à l'aller et au retour.</p>
+  <div class="bend"><div><h3>Pour qui ?</h3><p>Pour les gens qui marchent, qui grimpent ou qui font de la raquette au Québec et dans l'Est. Le site est gratuit et sans publicité. Le compte est facultatif.</p></div>
+  <div><h3>Ce que le site ne remplace pas</h3><p>Les temps, les difficultés et l'état de la glace sont des estimations. Avant de partir, vérifiez toujours les accès et les avis sur le site officiel du parc.</p></div></div>
+  <div class="qa"><button data-go="liste">Voir tous les sommets</button></div>
+ </div></section>
  <button class="fxdown" id="fxdown" aria-label="Afficher le pied de page" aria-expanded="false" aria-controls="hfoot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
  <div class="foot in" id="hfoot"><button class="lglink" data-go="legal">Mentions légales, conditions d'utilisation et confidentialité</button> · <button class="lglink" data-go="contact">Nous joindre</button><br>Relief : AWS Terrain Tiles (SRTM, USGS NED, CDEM). Images satellite : Copernicus Sentinel-2 (ESA), étés 2021 à 2025. Sentiers : © contributeurs OpenStreetMap (ODbL), via Overture Maps, et Sépaq (CC BY 4.0). Voies d'escalade : OpenBeta. Limites des régions : OpenStreetMap (ODbL) et Natural Earth. Temps de route approximatifs depuis Québec.</div>
 </main>
@@ -1539,7 +1586,8 @@ function renderHome(){{const rr=$('#rmregions');if(rr)rr.innerHTML='<h2>Choisir 
   $('#cAlt').innerHTML=CATS.filter(c=>c.g==='a').map(card).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();location.hash=b.dataset.go}});
-$('#logo').onclick=()=>{location.hash='accueil'};
+$('#logo').onclick=()=>{if(location.hash==='#accueil')$('#home').scrollTo({top:0,behavior:a11ySm()});location.hash='accueil'};
+$('#bcue').onclick=()=>{const b=$('#but');b.scrollIntoView({behavior:a11ySm()});b.focus({preventScroll:true})};
 {const b=$('#lang');if(LANG==='en'){b.textContent='Français';b.lang='fr';b.title='Version française';b.setAttribute('aria-label','Passer en français');b.dataset.notr='1'}b.onclick=()=>{LS.set('lang',LANG==='en'?'fr':'en');location.reload()}}
 
 // ================= CARTE : EXPLORATION ET CATÉGORIES =================
@@ -2047,6 +2095,7 @@ function bindTrip(cb){document.querySelectorAll('.tdate').forEach(i=>i.onchange=
   document.querySelectorAll('.ttime').forEach(i=>i.onchange=()=>{if(i.value){TRIP.t=i.value;LS.set('trip',TRIP);cb()}})}
 
 // soleil réel sur la carte (éclairage et ombres portées)
+let shT=null,curShTex=null;   // avant applySun() : appelé dès le chargement si « soleil réel » est allumé
 let REAL=LS.get('realSun',false),sunMin=LS.get('sunMin',600),SUNEL=0.7;
 function applySun(){if(!REAL){setSun(+$('#sun').value);SUNEL=0.7;nightSun(false);shadowsSoon();return}
   const [la,lo]=LL(ctl.target.x,ctl.target.z),ms=localMidnight(TRIP.d)+sunMin*6e4,{el,az}=sunPos(ms,la,lo);SUNEL=el;
@@ -2060,7 +2109,6 @@ $('#sundate').addEventListener('change',e=>{if(e.target.value){TRIP.d=e.target.v
 $('#sun').addEventListener('input',()=>shadowsSoon());
 sunUI();if(REAL)applySun();
 // ombres portées sur le relief détaillé du sommet (calcul sur la grille d'altitude)
-let shT=null,curShTex=null;
 function shadowsSoon(){clearTimeout(shT);shT=setTimeout(computeShadows,120)}
 // calculs lourds (ombres du relief, fondu satellite) : dans un Web Worker pour ne pas figer la page ; repli sur le fil principal sinon
 function shadowCalc(h,N,cell,tn,dx,dz){const out=new Uint8Array(N*N);
@@ -3255,7 +3303,7 @@ function homeFxUpd(){if(!HOMEFX)return;const sc=$('#scrolly'),H=$('#home');if(!s
 function fxFoot(v){const f=$('#hfoot');if(v&&f)document.body.style.setProperty('--fh',f.offsetHeight+'px');if(!v&&f&&f.contains(document.activeElement)&&document.body.classList.contains('footopen'))setTimeout(()=>{const b=$('#fxdown');if(a11yVis(b))b.focus({preventScroll:true})},0);   // le focus ne se perd pas dans le pied de page qui se cache
   document.body.classList.toggle('footopen',v);const b=$('#fxdown');if(b){b.setAttribute('aria-expanded',v);b.setAttribute('aria-label',v?'Masquer le pied de page':'Afficher le pied de page')}}
 $('#fxdown').onclick=()=>fxFoot(!document.body.classList.contains('footopen'));
-$('#hfoot').addEventListener('focusin',()=>{if(location.hash==='#accueil'&&!document.body.classList.contains('footopen'))fxFoot(true)});   // au clavier : le pied de page s'ouvre quand on y arrive
+$('#hfoot').addEventListener('focusin',()=>{if(HOMEFX&&location.hash==='#accueil'&&!document.body.classList.contains('footopen'))fxFoot(true)});   // au clavier : le pied de page s'ouvre quand on y arrive
 addEventListener('pointermove',e=>{if(!document.body.classList.contains('fxlock'))return;document.body.classList.toggle('nearbot',e.pointerType==='mouse'&&e.clientY>innerHeight*0.8);fxHover(e.clientX,e.clientY)},{passive:true});
 // fin de l'animation : la carte est libre (glisser, zoomer) ; survol et clic des régions par géométrie
 function fxZoneAt(cx,cy){const R=HFX.regs;if(!R)return null;const svg=document.querySelector('#fxregions .fxzones');if(!svg)return null;const r=svg.getBoundingClientRect(),pt=svg.createSVGPoint();pt.x=cx-r.left;pt.y=cy-r.top;
@@ -3272,7 +3320,7 @@ addEventListener('wheel',e=>{if(!document.body.classList.contains('fxlock'))retu
 $('#home').addEventListener('scroll',()=>{if(location.hash!=='#accueil')return;if(!HFX.on&&$('#home').scrollTop>4)homeFxStart();homeFxUpd()},{passive:true});
 // ================= ROUTAGE =================
 function route(){a11yRoute();
-  if(location.hash!=='#accueil')homeFxStop();
+  if(location.hash!=='#accueil')homeFxStop();else setTimeout(()=>{$('#home').scrollTop=0},0);
   if(!route.done){route.done=1;if(!location.hash||location.hash==='#'){history.replaceState(null,'','#accueil')}}
   const h=location.hash.slice(1);tw=null;stopFly();mobRoute(h);
   if(PG[h]){document.body.classList.remove('map');crumbs([[({liste:'Tableau des sommets',rando:'Randonnées',voies:'Escalade',glace:'État de la glace',carnet:'Mon carnet',legal:'Mentions légales',compte:'Mon compte',admin:'Administration',amis:'Amis',contact:'Nous joindre'})[h]]]);rebuild=null;PG[h]();return}
