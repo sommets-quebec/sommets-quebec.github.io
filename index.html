@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LWsa4EaGnRHrAZU7jtoKbn+y9H0xJP9oJlBEGpdSxKU=' 'sha256-DxgSbQPqrnIuUCnaa+KvxOWRS4+2shVxO4CLjDw7j5Y=' 'sha256-xxnIujGkOVi6A73jRpREmevx5oul6V0R22aQe43e3Nc=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.maps.eox.at; media-src 'self' data: blob:; connect-src 'self' data: blob: https://*.googleapis.com https://api.open-meteo.com https://tiles.maps.eox.at; frame-src https://projet-montagne-quebec.firebaseapp.com; child-src blob: https://projet-montagne-quebec.firebaseapp.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -454,6 +455,7 @@ body.cine #tabs,body.cine #fab,body.cine #fLoc,body.cine #fHome{opacity:0;pointe
 .vdlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .vbox{background:var(--panel);color:var(--ink);border-radius:12px;padding:18px 20px;max-width:460px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)}.vbox h2{margin:0 0 8px;font-size:20px}
 .vbox .acts button,.vbox .acts .btn{flex:1}.vbox .pri{background:var(--acc);color:#fff;border-color:var(--acc)}.vbox small{font-weight:500;opacity:.85}
+.vdlg.gout{z-index:62}.vdlg.gout ol{margin:0 0 12px;padding-left:22px}.vdlg.gout li{margin:6px 0}
 .vbox .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:700;text-decoration:none;color:inherit;min-height:40px}.vbox a.btn.pri{color:#fff}
 .vprog{height:10px;border-radius:5px;background:var(--hov);overflow:hidden;margin:12px 0 6px}.vprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .vprev{width:100%;max-height:52vh;border-radius:8px;background:#000;margin:6px 0}
@@ -1224,7 +1226,19 @@ async function saveFile(name,text,altZip){const d=await dlNS();
   if(d){try{if(altZip&&!/\.(txt|json|csv|md)$/.test(name))await d.save({filename:name+'.zip',data:zip1(name,text)});else await d.save({filename:name,data:text})}catch(e){if(e&&e.code!=='declined')alert("Le fichier n'a pas pu être enregistré ici ("+(e.code||'erreur')+").")}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);if(v==null)return d;const x=JSON.parse(v);return d!=null&&(x==null||typeof x!==typeof d||Array.isArray(x)!==Array.isArray(d))?d:x}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+// carnet et traces venus du stockage, d'un fichier ou du compte : chaque valeur est vérifiée ; ce qui est abîmé ou piégé est ignoré
+const CKK=['p','w','t','tw','n','r','v'],has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),isObj=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+const okDate=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d),dateOr=d=>okDate(d)?d:new Date().toISOString().slice(0,10),numOr=v=>typeof v==='number'&&Number.isFinite(v)?v:0;
+const okKey=k=>k.length<=200&&!/[<>"&`\u0000-\u001f]/.test(k)&&k!=='__proto__',okId=v=>typeof v==='string'&&/^[\w-]{1,60}$/.test(v);
+const okLL=q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])&&Math.abs(q[0])<=90&&Math.abs(q[1])<=180;
+function cleanRoute(id,r){if(!okId(id)||!isObj(r)||!okId(r.m)||!Array.isArray(r.w))return null;const w=r.w.filter(okLL).slice(0,300).map(q=>[q[0],q[1]]);
+  return w.length<2?null:{n:String(r.n||'Itinéraire').slice(0,120),m:r.m,km:numOr(r.km),up:numOr(r.up),dn:numOr(r.dn),d:dateOr(r.d),w,loop:!!r.loop}}
+function cleanCK(o){const out={};for(const k of CKK){const src=isObj(o)&&isObj(o[k])?o[k]:{},d=out[k]={};for(const key of Object.keys(src)){if(!okKey(key))continue;const v=src[key];
+    if(k==='n'){if(typeof v==='string'&&v)d[key]=v.slice(0,50000)}else if(k==='r'){const r=cleanRoute(key,v);if(r)d[key]=r}else if(v)d[key]=dateOr(v)}}return out}
+function cleanTrack(t){if(!isObj(t)||!okId(t.id)||!Array.isArray(t.pts))return null;const pts=t.pts.filter(okLL).slice(0,5000).map(q=>[q[0],q[1],Number.isFinite(q[2])?q[2]:null]);
+  return pts.length<2?null:{id:t.id,n:String(t.n||'Trace').slice(0,80),d:dateOr(t.d),km:numOr(t.km),up:numOr(t.up),dn:numOr(t.dn),dur:numOr(t.dur)||null,hasE:!!t.hasE&&pts.some(q=>q[2]!=null),pts}}
 // ================= LANGUE : français / English =================
 const LANG=(()=>{const v=LS.get('lang',null);if(v==='fr'||v==='en')return v;return /^fr/i.test(navigator.language||'fr')?'fr':'en'})();
 document.documentElement.lang=LANG==='en'?'en':'fr';
@@ -1276,8 +1290,14 @@ let pace=+LS.get('pace',1)||1;
 const paceSel=()=>`<select class="pace" aria-label="Mon rythme">${PACES.map(([v,n])=>`<option value="${v}"${v===pace?' selected':''}>${n}</option>`).join('')}</select>`;
 function bindPace(cb){document.querySelectorAll('select.pace').forEach(s=>s.onchange=()=>{pace=+s.value;LS.set('pace',pace);cb()})}
 // carnet personnel : p = sommets gravis, w = sommets à faire, t = sentiers faits, tw = sentiers à faire
-const CK=Object.assign({p:{},w:{},t:{},tw:{}},LS.get('carnet',{}));
-const saveCK=()=>{LS.set('carnet',CK);renderCarnetHome();cloudSoon()};
+const CK=cleanCK(LS.get('carnet',{}));
+// SUID : compte à qui appartient le carnet de cet appareil (null : aucun). SB, STR : dernier état commun avec ce compte (carnet ; signature de chaque trace).
+// L'état commun est toujours enregistré en même temps que le carnet : leur différence dit exactement ce qui n'est pas encore en ligne.
+let SUID=LS.get('syncUid',null),SB=null,STR=null;
+function loadBase(uid){const b=LS.get('syncBase',null),t=LS.get('syncTr',null);SB=uid&&isObj(b)&&b.uid===uid&&isObj(b.ck)?cleanCK(b.ck):null;STR=uid&&isObj(t)&&t.uid===uid&&isObj(t.tr)?t.tr:null}
+loadBase(SUID);
+function keepCK(){const ok=LS.set('carnet',CK);if(ok&&SB&&SUID)LS.set('syncBase',{uid:SUID,ck:SB});return ok}
+const saveCK=()=>{if(!keepCK())toast('Mémoire du navigateur pleine : ce changement n\'a pas pu être gardé.');renderCarnetHome();cloudSoon()};
 const today=()=>todayLocal();
 function toggleCK(kind,key){if(CK[kind][key])delete CK[kind][key];else{CK[kind][key]=today();if(kind==='p')delete CK.w[key];if(kind==='t')delete CK.tw[key];if(kind==='p'||kind==='t'||kind==='v')friendAct(kind,key)}saveCK()}
 const CKLAB={p:'Marquer comme gravi',w:'Ajouter à ma liste « À faire »',t:'Marquer le sentier comme fait',tw:'Ajouter à ma liste « À faire »',v:'Marquer la voie comme faite'};
@@ -2083,7 +2103,7 @@ function sunTimes(ds,lat,lon){const m0=localMidnight(ds),h0=-0.833*D2R;let rise=
   for(let t=2;t<=1440;t+=2){const e=sunPos(m0+t*6e4,lat,lon).el;if(prev<h0&&e>=h0&&rise==null)rise=t;if(prev>=h0&&e<h0)set=t;prev=e}return {rise,set}}
 const hhmm=t=>{t=((Math.round(t)%1440)+1440)%1440;return `${Math.floor(t/60)} h ${String(t%60).padStart(2,'0')}`};
 const todayLocal=()=>{const n=Date.now(),o=new Date(n+tzOff(n));return o.toISOString().slice(0,10)};
-const TRIP=Object.assign({d:'',t:'08:00'},LS.get('trip',{}));if(!TRIP.d||TRIP.d<todayLocal())TRIP.d=todayLocal();
+const TRIP=Object.assign({d:'',t:'08:00'},LS.get('trip',{}));if(!/^\d\d:\d\d$/.test(TRIP.t))TRIP.t='08:00';if(!okDate(TRIP.d)||TRIP.d<todayLocal())TRIP.d=todayLocal();
 const tripMin=()=>{const [h,m]=TRIP.t.split(':').map(Number);return h*60+(m||0)};
 // bloc « Ma sortie » : date, heure de départ, retour prévu par rapport au coucher du soleil
 function tripBox(lat,lon,hours){const {rise,set}=sunTimes(TRIP.d,lat,lon),st=tripMin(),back=st+hours*60*1.15;
@@ -2280,9 +2300,10 @@ let pdn=null;renderer.domElement.addEventListener('pointerdown',e=>{pdn={x:e.cli
 renderer.domElement.addEventListener('pointerup',e=>{if(!pdn)return;const mv=Math.hypot(e.clientX-pdn.x,e.clientY-pdn.y),dt=performance.now()-pdn.t,b=pdn.b;pdn=null;if(mv>6||dt>600||b!==0)return;if(PL.on)plClick(e.clientX,e.clientY)});
 
 // ================= MES TRACES GPX (importées) =================
-let TRACKS=LS.get('tracks',[]);const TRK=new THREE.Group();world.add(TRK);TRK.renderOrder=20;let trkMat=null;
+const loadTracks=()=>LS.get('tracks',[]).map(cleanTrack).filter(Boolean);
+let TRACKS=loadTracks();const TRK=new THREE.Group();world.add(TRK);TRK.renderOrder=20;let trkMat=null;
 function saveTracks(){const ok=saveTracksLocal();if(ok)cloudSoon();return ok}
-function saveTracksLocal(){try{localStorage.setItem('tracks',JSON.stringify(TRACKS));return true}catch(e){toast('Mémoire du navigateur pleine : la trace n\'a pas pu être gardée.');return false}}
+function saveTracksLocal(){try{localStorage.setItem('tracks',JSON.stringify(TRACKS));if(STR&&SUID)LS.set('syncTr',{uid:SUID,tr:STR});return true}catch(e){toast('Mémoire du navigateur pleine : la trace n\'a pas pu être gardée.');return false}}
 function parseGPX(txt,fname){const x=new DOMParser().parseFromString(txt,'application/xml');if(x.querySelector('parsererror'))throw new Error('GPX illisible');
   let P=[...x.getElementsByTagName('trkpt')];if(!P.length)P=[...x.getElementsByTagName('rtept')];if(P.length<2)throw new Error('aucun point dans ce fichier');
   const nm=(x.querySelector('trk > name')||x.querySelector('metadata > name')||x.querySelector('rte > name')||{}).textContent||fname.replace(/\.gpx$/i,'');
@@ -2315,12 +2336,12 @@ async function showTrack(id){await mapReady();makePins();leaveMountain();curCat=
     <div><b>${t.dur?hm(t.dur):'–'}</b><span>durée</span></div><div><b>${t.dur?(t.km/t.dur).toLocaleString('fr-CA',{maximumFractionDigits:1})+' km/h':'–'}</b><span>vitesse moyenne</span></div><div><b>${fmt(Math.max(...p))} m</b><span>altitude max.</span></div></div>
    <h2 class="s">Profil d'altitude</h2><svg id="prof" role="img" aria-label="Profil d'altitude"></svg>
    ${pk.length?`<h2 class="s">Sommets sur le parcours</h2>${pk.map(m=>`<div class="tools"><button class="row" data-go="m-${m.id}" style="flex:1"><span class="n">${esc(m.n)}</span><span class="a">${fmt(m.alt||m.dem)} m</span></button>${ckBtn('p',m.id,'Gravi','Marquer gravi')}</div>`).join('')}`:''}
-   <p class="note">Trace gardée dans ce navigateur seulement. Le tracé bleu est affiché par-dessus le relief.</p>`;
+   <p class="note">${SUID?'Trace gardée dans ce navigateur et dans votre compte en ligne.':'Trace gardée dans ce navigateur seulement.'} Le tracé bleu est affiché par-dessus le relief.</p>`;
   drawProfile({p,mk:t.km});
   $('#trg').onclick=()=>{const o=t.pts.map(q=>`<trkpt lat="${q[0]}" lon="${q[1]}">${q[2]!=null?`<ele>${q[2]}</ele>`:''}</trkpt>`).join('\n');saveFile(norm(t.n).replace(/[^a-z0-9]+/g,'-').slice(0,50)+'.gpx',`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Sommets de l'Est" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(t.n)}</name><trkseg>\n${o}\n</trkseg></trk></gpx>`,true)};
   $('#trn').onclick=()=>{const v=prompt('Nom de la trace',t.n);if(v){t.n=v.slice(0,80);saveTracks();showTrack(id)}};
   $('#trd').onclick=()=>{if(confirm('Supprimer cette trace ?')){TRACKS=TRACKS.filter(x=>x.id!==id);saveTracks();trackLines();location.hash='carnet'}}}
-function tracksHtml(){return `<h2 class="s">Mes traces GPX</h2>${TRACKS.length?TRACKS.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(t=>`<button class="row" data-go="trace-${t.id}"><span class="n">${esc(t.n)}</span><span class="a">${t.km.toLocaleString('fr-CA')} km</span><span class="m">${t.d} · +${fmt(t.up)} m${t.dur?' · '+hm(t.dur):''}</span></button>`).join(''):'<p class="sub">Importez un fichier .gpx de votre montre ou de Strava pour le voir en 3D.</p>'}
+function tracksHtml(){return `<h2 class="s">Mes traces GPX</h2>${TRACKS.length?TRACKS.slice().sort((a,b)=>b.d.localeCompare(a.d)).map(t=>`<button class="row" data-go="trace-${esc(t.id)}"><span class="n">${esc(t.n)}</span><span class="a">${t.km.toLocaleString('fr-CA')} km</span><span class="m">${t.d} · +${fmt(t.up)} m${t.dur?' · '+hm(t.dur):''}</span></button>`).join(''):'<p class="sub">Importez un fichier .gpx de votre montre ou de Strava pour le voir en 3D.</p>'}
   <label class="impbtn">⤒ Importer un GPX<input type="file" accept=".gpx,application/gpx+xml" multiple hidden class="gpxin"></label>`}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('gpxin')&&e.target.files.length){importGPX([...e.target.files]);e.target.value=''}});
 // glisser-déposer un GPX sur la carte
@@ -2335,7 +2356,7 @@ function defEntries(k){if(k==='1500')return M.filter(m=>(m.alt||0)>=1500).sort((
   const src={nh48:DX.nh48,adk46:DX.adk46,chicchocs:DX.gaspe}[k]||[];
   return src.map(([n,a,lat,lon])=>{const m=M.find(m=>Math.hypot((m.lat-lat)*111,(m.lon-lon)*111*Math.cos(lat*D2R))<0.5);return {n:m?m.n:n,a,lat,lon,m,o:'d:'+k+':'+n,key:m?m.id:'d:'+k+':'+n}})}
 // un sommet de défi coché avant d'avoir sa fiche : la coche (et la note) passe à la fiche
-function migCK(){let c=0;for(const k of ['nh48','adk46','chicchocs'])for(const e of defEntries(k))if(e.m)for(const q of ['p','w','n','r']){const o=CK[q];if(!o||o[e.o]==null)continue;if(o[e.key]==null)o[e.key]=o[e.o];delete o[e.o];c++}return c}
+function migCK(CK0=CK){let c=0;for(const k of ['nh48','adk46','chicchocs'])for(const e of defEntries(k))if(e.m)for(const q of ['p','w','n','r']){const o=CK0[q];if(!o||o[e.o]==null)continue;if(o[e.key]==null)o[e.key]=o[e.o];delete o[e.o];c++}return c}
 const DEFIS=[
  {k:'1500',n:"Les 1 500 m de l'Est",d:"Tous les sommets de plus de 1 500 m du site, des Appalaches du Sud à Baffin."},
  {k:'charlevoix',n:'Petites montagnes de Charlevoix',d:"Grands-Jardins, Hautes-Gorges, Le Massif et les monts de l'arrière-pays de Charlevoix."},
@@ -2354,11 +2375,13 @@ async function showDefi(d){await mapReady();makePins();leaveMountain();curCat=nu
 addEventListener('ckchange',()=>{const h=location.hash.slice(1);if(h.startsWith('defi-')){const d=DEFIS.find(x=>'defi-'+x.k===h);if(d){const st=$('#pb').scrollTop;showDefi(d).then(()=>{$('#pb').scrollTop=st})}}});
 
 // ================= CARNET : notes, dates, photos =================
-CK.n=CK.n||{};CK.r=CK.r||{};CK.v=CK.v||{};if(migCK())LS.set('carnet',CK);
+if(migCK())keepCK();
 let IDB=null;const idb=()=>IDB||(IDB=new Promise((res,rej)=>{try{const r=indexedDB.open('sommets-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph',{keyPath:'id',autoIncrement:true}).createIndex('k','k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
-async function phList(k){try{const db=await idb();return await new Promise(res=>{const q=db.transaction('ph').objectStore('ph').index('k').getAll(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res([])})}catch(e){return null}}
+async function phList(k){try{const db=await idb();return await new Promise(res=>{const q=db.transaction('ph').objectStore('ph').index('k').getAll(k);q.onsuccess=()=>res(q.result.filter(x=>x.u===undefined||x.u===(SUID||'')));q.onerror=()=>res([])})}catch(e){return null}}
 async function phAdd(k,file){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});const s=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);
-  const d=c.toDataURL('image/jpeg',0.82),db=await idb();return new Promise((res,rej)=>{const t=db.transaction('ph','readwrite');t.objectStore('ph').add({k,d,at:Date.now()});t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+  const d=c.toDataURL('image/jpeg',0.82),db=await idb();return new Promise((res,rej)=>{const t=db.transaction('ph','readwrite');t.objectStore('ph').add({k,d,at:Date.now(),u:SUID||''});t.oncomplete=res;t.onerror=()=>rej(t.error)})}
+// change le propriétaire des photos : celles de « from » et celles qui n'en ont pas encore vont à « to »
+async function phOwn(from,to){try{const db=await idb();await new Promise(res=>{const t=db.transaction('ph','readwrite'),c=t.objectStore('ph').openCursor();c.onsuccess=()=>{const q=c.result;if(!q)return;if(q.value.u===undefined||q.value.u===from)q.update(Object.assign(q.value,{u:to}));q.continue()};t.oncomplete=t.onerror=t.onabort=res})}catch(e){}}
 async function phDel(id){const db=await idb();return new Promise(res=>{const t=db.transaction('ph','readwrite');t.objectStore('ph').delete(id);t.oncomplete=res})}
 async function fillPhotos(box){const k=box.dataset.ph,L=await phList(k);if(L===null){box.innerHTML='<p class="sub">Photos non disponibles dans ce navigateur.</p>';return}
   box.innerHTML=L.map(p=>`<figure><img src="${p.d}" alt="" loading="lazy"><button data-phd="${p.id}" aria-label="Supprimer la photo">✕</button></figure>`).join('')+`<label class="phadd">＋ Photo<input type="file" accept="image/*" multiple hidden></label>`;
@@ -2367,7 +2390,7 @@ async function fillPhotos(box){const k=box.dataset.ph,L=await phList(k);if(L===n
 function journalEntry(kind,key,title,sub,go){const d=CK[kind][key];return `<details class="jr"><summary><span class="jd">${esc(d)}</span><span><button class="lk" data-go="${go}">${esc(title)}</button><small>${sub}</small></span>${CK.n[key]?'<span class="jn">✎</span>':''}</summary>
   <div class="jb"><label class="sub">Date <input type="date" data-jdate="${kind}|${esc(key)}" value="${esc(d)}"></label><textarea data-jnote="${esc(key)}" rows="3" placeholder="Notes : conditions, avec qui, ce que vous avez vu…">${esc(CK.n[key]||'')}</textarea><div class="phs" data-ph="${esc(key)}"></div></div></details>`}
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('jr')&&d.open){const b=d.querySelector('.phs');if(b&&!b.dataset.ok){b.dataset.ok=1;fillPhotos(b)}}},true);
-document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('agechk')&&e.target.checked)LS.set('age14',true)});
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('agechk'))FB.ageOk=e.target.checked});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.jdate){const i=t.dataset.jdate.indexOf('|'),k=t.dataset.jdate.slice(0,i),key=t.dataset.jdate.slice(i+1);if(t.value&&CK[k][key]){CK[k][key]=t.value;saveCK()}}
   if(t.dataset&&t.dataset.jnote!=null){const v=t.value.trim();if(v)CK.n[t.dataset.jnote]=v;else delete CK.n[t.dataset.jnote];saveCK()}});
 
@@ -2429,7 +2452,7 @@ async function showClimbSite(i){await mapReady();makePins();const S=await climbD
    +`<p><button class="lglink" id="crep">Signaler un problème sur ce site</button></p><p class="note">Voies et cotations : OpenBeta (CC BY-SA), position au secteur. Cochez ✓ les voies que vous avez faites : elles s'ajoutent à votre carnet.</p>`;$('#crep').onclick=()=>report(`Site d'escalade « ${s.n} »`);if(s.k.g||s.k.x)fillIce(document.getElementById('siceest'),s.la,s.lo,'s'+s.i)}
 
 // ================= PRÈS DE MOI (localisation en direct) =================
-let ME=LS.get('me',null),meWatch=null,meL=null,meSrc=ME?ME.src:'',meErr='',pickMe=false,nearMax=+LS.get('nearMax',100)||100,nearDur=LS.get('nearDur','');
+let ME=LS.get('me',null);if(ME&&!okLL([ME.lat,ME.lon]))ME=null;let meWatch=null,meL=null,meSrc=ME?ME.src:'',meErr='',pickMe=false,nearMax=+LS.get('nearMax',100)||100,nearDur=LS.get('nearDur','');
 const kmTo=(la,lo)=>Math.hypot((la-ME.lat)*111.32,(lo-ME.lon)*111.32*Math.cos(ME.lat*D2R));
 const driveH=km=>km*1.3/70;   // route ≈ 1,3 × la distance à vol d'oiseau, ≈ 70 km/h
 function meLabel(){if(meL){dropLabel(meL);meL=null}if(!ME)return;const [x,z]=W2(ME.lat,ME.lon);meL=addLabel(new THREE.Vector3(x,0,z),'<b>Vous êtes ici</b>','lb me',null,{tmp:false,pri:500,ll:1})}
@@ -2509,8 +2532,8 @@ const tminOf=m=>{const t=m.t.match(/(\d+)\s*h(?:\s*(\d+))?|(\d+)\s*min/);return 
 const regOf=m=>m.reg==='sud'?'Sud des États-Unis':m.reg==='baffin'?'Baffin':m.reg==='torngat'?'Torngat':m.st==='QC'?'Québec':m.grp==='maritimes'?'Maritimes':'Nouvelle-Angleterre / NY';
 const PG={};PG.glace=pgGlace;
 // ================= MENTIONS LÉGALES =================
-const TOSV='2026-12-17e';
-PG.legal=()=>{page(`<div class="legal"><h1>Mentions légales</h1><p class="sub">Dernière mise à jour : 17 décembre 2026.</p>
+const TOSV='2026-12-22a';
+PG.legal=()=>{page(`<div class="legal"><h1>Mentions légales</h1><p class="sub">Dernière mise à jour : 22 décembre 2026.</p>
  <div class="toc"><a href="#l-cgu">Conditions d'utilisation</a><a href="#l-secu">Sécurité</a><a href="#l-priv">Confidentialité</a><a href="#l-lic">Données et licences</a><a href="#l-resp">Responsabilité</a><a href="#l-edit">Éditeur et contact</a></div>
  <h2 id="l-cgu">1. Conditions d'utilisation</h2>
  <p>Sommets de l'Est en 3D (« le site ») est un outil gratuit et personnel de consultation de cartes en relief, de sentiers et de voies d'escalade de l'est de l'Amérique du Nord. En utilisant le site, vous acceptez les présentes conditions. Si vous ne les acceptez pas, n'utilisez pas le site.</p>
@@ -2534,9 +2557,9 @@ PG.legal=()=>{page(`<div class="legal"><h1>Mentions légales</h1><p class="sub">
  <li><b>Où :</b> chez Google Firebase. Votre carnet, vos amis, vos avis, vos sorties, vos signalements et vos messages (Cloud Firestore) sont hébergés à <b>Montréal</b> (région northamerica-northeast1). Les données de connexion (courriel, identifiant, mot de passe chiffré, gérés par Firebase Authentication) peuvent être traitées hors du Québec, notamment aux États-Unis, par Google, sous engagement contractuel de protection. Les mots de passe ne sont jamais vus par le site.</li>
  <li><b>Amis :</b> si vous ajoutez des amis, eux seuls voient votre nom, votre code d'ami, les sommets, randonnées et voies que vous cochez, vos avis et vos progrès dans les défis. Les sorties de groupe (sentier, date, note, réponses) ne sont visibles que par les personnes invitées. Vous pouvez désactiver le partage de vos sorties ou retirer un ami en tout temps. Pour trouver un ami par son code, votre nom et votre code sont visibles par les membres connectés.</li>
  <li><b>Avis publics :</b> si vous publiez un avis sur un sentier, votre nom, votre note, votre texte, l'état du sentier et votre photo sont visibles par tous les visiteurs du site. Vous pouvez supprimer votre avis en tout temps ; l'administrateur peut retirer un avis inapproprié.</li>
- <li><b>Qui y a accès :</b> vous, et l'administrateur du site (pour la gestion des comptes et des signalements). Personne d'autre, et rien n'est vendu.</li>
+ <li><b>Qui y a accès :</b> vous. Pour gérer les comptes, l'administrateur du site voit votre nom, votre courriel, vos dates d'inscription et de visite, les sommets et randonnées cochés, vos avis, vos signalements et vos messages. Le site ne lui montre ni vos notes ni vos traces GPS. Comme responsable de la base de données, il pourrait y accéder dans la console de Google, seulement pour répondre à votre demande ou à une obligation légale. Personne d'autre, et rien n'est vendu.</li>
  <li><b>Vos droits :</b> consulter et corriger vos renseignements (« Mon compte »), exporter votre carnet, et <b>supprimer votre compte et toutes vos données en ligne</b> en tout temps (« Mon compte › Supprimer mon compte »). L'administrateur peut suspendre un compte qui ne respecte pas les conditions.</li>
- <li><b>Conservation :</b> tant que le compte existe. À la suppression du compte, le site efface votre profil, votre carnet, vos traces, vos amis, votre activité, vos avis, vos signalements et les sorties que vous avez créées. Les messages envoyés par « Nous joindre » sont supprimés une fois traités.</li>
+ <li><b>Conservation :</b> tant que le compte existe. À la suppression du compte, le site efface votre profil, votre carnet, vos traces, vos amis, votre activité, vos avis, vos signalements et les sorties que vous avez créées, et vous retire des sorties des autres. Les messages envoyés par « Nous joindre » sont supprimés une fois traités.</li>
  <li><b>Confidentialité par défaut :</b> le partage de vos sorties avec vos amis est <b>désactivé par défaut</b> ; vous seul pouvez l'activer. La localisation n'est jamais activée sans votre permission.</li>
  <li><b>Portabilité :</b> « Mon compte › Télécharger mes données » vous remet, dans un fichier structuré (JSON), tout ce que le site garde sur vous en ligne.</li>
  <li><b>Âge :</b> la création d'un compte est réservée aux personnes de 14 ans et plus, ou à celles dont un parent ou tuteur y a consenti.</li>
@@ -2545,14 +2568,14 @@ PG.legal=()=>{page(`<div class="legal"><h1>Mentions légales</h1><p class="sub">
  <h3>Sans compte</h3>
  <ul><li><b>Données gardées dans votre navigateur seulement</b> (stockage local et IndexedDB) : votre carnet (sommets, randonnées, voies, dates, notes), vos photos, vos traces GPX importées, vos itinéraires, vos réglages et votre dernière position. Elles ne sont jamais envoyées au site. Vous pouvez les exporter ou les effacer dans « Mon carnet », ou en vidant les données du site dans votre navigateur.</li>
  <li><b>Localisation.</b> La fonction « Près de moi » demande votre permission. La position sert uniquement à trier les randonnées dans votre navigateur ; elle n'est pas transmise. Vous pouvez la refuser et choisir une ville à la place.</li>
- <li><b>Services tiers.</b> Pour s'afficher, la page utilise des bibliothèques de code hébergées sur le site (three.js pour la 3D, police) ; seule la bibliothèque des comptes (Firebase) est téléchargée depuis jsDelivr, quand vous utilisez un compte. En mode « Satellite », les images de fond de la carte générale sont chargées directement depuis les serveurs d'EOX IT Services (Autriche). Pour l'estimation de l'état de la glace, les coordonnées des sites d'escalade (jamais votre position) sont envoyées à Open-Meteo (Suisse) pour obtenir les températures. Si vous choisissez « Continuer avec Google », la connexion se fait dans une fenêtre de Google. Les vidéos de cinématique sont créées dans votre navigateur ; rien n'est envoyé au site. Aucun outil de statistiques, de publicité ou de pistage n'est utilisé, et aucun contenu tiers (vidéo, réseau social, carte externe) n'est intégré dans les pages. Ces fournisseurs reçoivent votre adresse IP, comme pour toute page Web, selon leurs propres politiques. Les liens externes (Google Maps, Windy, OpenStreetMap, OpenBeta, AllTrails, Strava, Garmin Connect) mènent à des sites qui ont leurs propres conditions.</li>
+ <li><b>Services tiers.</b> Pour s'afficher, la page utilise des bibliothèques de code hébergées sur le site (three.js pour la 3D, police, Firebase pour les comptes). Pour afficher l'annonce du site et les avis des membres, et quand vous utilisez un compte, la page interroge la base de données du site chez Google Firebase. En mode « Satellite », les images de fond de la carte générale sont chargées directement depuis les serveurs d'EOX IT Services (Autriche). Pour l'estimation de l'état de la glace, les coordonnées des sites d'escalade (jamais votre position) sont envoyées à Open-Meteo (Suisse) pour obtenir les températures. Si vous choisissez « Continuer avec Google », la connexion se fait dans une fenêtre de Google. Les vidéos de cinématique sont créées dans votre navigateur ; rien n'est envoyé au site. Aucun outil de statistiques, de publicité ou de pistage n'est utilisé, et aucun contenu tiers (vidéo, réseau social, carte externe) n'est intégré dans les pages. Ces fournisseurs reçoivent votre adresse IP, comme pour toute page Web, selon leurs propres politiques. Les liens externes (Google Maps, Windy, OpenStreetMap, OpenBeta, AllTrails, Strava, Garmin Connect) mènent à des sites qui ont leurs propres conditions.</li>
  <li><b>Hébergement.</b> Le site est hébergé par GitHub Pages (GitHub, Inc., États-Unis), qui peut conserver des journaux techniques (dont l'adresse IP) pour la sécurité du service, selon sa propre politique de confidentialité.</li>
  <li>Le site ne s'adresse pas spécifiquement aux enfants et ne recueille sciemment aucun renseignement personnel d'un enfant de moins de 14 ans sans le consentement d'un parent ou tuteur.</li></ul>
  <h3>Témoins (cookies) et stockage dans le navigateur</h3>
  <ul><li><b>Aucun témoin de suivi, de publicité ou de statistiques.</b> Le site ne dépose lui-même aucun témoin (cookie). Comme aucune technologie de suivi ou de profilage n'est utilisée, aucun bandeau de consentement n'est requis.</li>
  <li><b>Stockage local strictement nécessaire :</b> le stockage local et IndexedDB de votre navigateur gardent vos réglages, votre acceptation des conditions, votre carnet sans compte et, si vous êtes connecté, votre session Firebase. Un service worker garde une copie du site et des sommets consultés pour le mode hors ligne. Ces éléments restent sur votre appareil.</li>
  <li><b>Connexion avec Google :</b> seulement si vous choisissez ce bouton, Google peut utiliser ses propres témoins dans sa fenêtre de connexion, selon sa politique.</li>
- <li><b>Effacer :</b> « Mon carnet › Effacer », la déconnexion, ou l'effacement des données du site dans les réglages de votre navigateur suppriment ces éléments.</li></ul>
+ <li><b>Effacer :</b> « Mon carnet › Tout effacer » vide votre carnet. La déconnexion retire votre carnet de ce navigateur ; vos photos et vos derniers changements pas encore envoyés y restent, cachés, jusqu'à votre prochaine connexion. L'effacement des données du site dans les réglages de votre navigateur supprime tout.</li></ul>
  <h2 id="l-lic">4. Données, licences et crédits</h2>
  <ul><li><b>Sentiers, routes, repères, pistes d'hiver, sommets :</b> © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, sous licence <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL 1.0</a>, obtenus via <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps Foundation</a> (CDLA Permissive 2.0 / ODbL). Les données dérivées (fichiers GPX, itinéraires) restent soumises à l'ODbL.</li>
  <li><b>Sentiers et difficultés de la Sépaq :</b> Société des établissements de plein air du Québec, jeux de données <a href="https://www.donneesquebec.ca/recherche/dataset/sentiers-estivaux" target="_blank" rel="noopener">Sentiers estivaux</a> et <a href="https://www.donneesquebec.ca/recherche/dataset/sentiers-hivernaux" target="_blank" rel="noopener">Sentiers hivernaux</a>, publiés sur Données Québec sous licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>. Tracés de 2009 à 2019, découpés autour des sommets, simplifiés et comparés à OpenStreetMap par le site. La Sépaq n'est pas associée au site et ne garantit pas l'exactitude de ces données.</li>
@@ -2589,7 +2612,7 @@ function tableSort(tb,rows,cols,init,draw){let k=init[0],dir=init[1];const go=()
   tb.querySelectorAll('th[data-s]').forEach(th=>{th.dataset.l=th.textContent;const b=document.createElement('button');b.type='button';b.className='ths';th.textContent='';th.appendChild(b);th.onclick=()=>{if(k===th.dataset.s)dir=-dir;else{k=th.dataset.s;dir=typeof cols[k](rows[0])==='string'?1:-1}go()}});go()}
 // ================= COMPTES ET ADMINISTRATION (Firebase) =================
 // La configuration se trouve dans firebase-config.js. Sans configuration, le site marche sans comptes.
-const FB={cfg:window.FIREBASE_CONFIG||null,ready:null,ok:false,user:null,admin:false,blocked:false,prof:null,sync:'',pushT:null,adopting:false};
+const FB={cfg:window.FIREBASE_CONFIG||null,ready:null,ok:false,user:null,admin:false,blocked:false,prof:null,sync:'',pushT:null,ageOk:false,synced:false,leaving:false,run:null,rt:0};
 const FBV='vendor/firebase/';   // SDK Firebase 10.14.1 hébergé sur le site : aucun code venu d'un serveur externe
 function fbLoad(){if(FB.ready)return FB.ready;if(!FB.cfg||!FB.cfg.apiKey)return FB.ready=Promise.resolve(false);
   const L=n=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=FBV+n+'.js';s.onload=res;s.onerror=()=>rej(new Error('chargement '+n));document.head.appendChild(s)});
@@ -2599,55 +2622,143 @@ function fbLoad(){if(FB.ready)return FB.ready;if(!FB.cfg||!FB.cfg.apiKey)return 
    .catch(e=>{console.warn('Comptes indisponibles',e);return false})}
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const uref=uid=>FB.db.collection('users').doc(uid);
-function authMsg(e){const c=(e&&e.code)||'';if(c==='x/age')return 'Cochez la case sur l\'âge pour créer un compte.';if(/api-key/.test(c))return 'Configuration Firebase invalide : vérifiez firebase-config.js.';if(/configuration-not-found/.test(c))return 'La connexion n\'est pas encore activée dans Firebase (Authentication › Commencer).';return ({'auth/invalid-email':"Adresse courriel invalide.",'auth/missing-password':'Entrez un mot de passe.','auth/weak-password':'Mot de passe trop faible (8 caractères minimum, avec lettres et chiffres).','auth/email-already-in-use':'Un compte existe déjà avec ce courriel. Connectez-vous.','auth/invalid-credential':'Courriel ou mot de passe incorrect.','auth/wrong-password':'Courriel ou mot de passe incorrect.','auth/user-not-found':'Aucun compte avec ce courriel.','auth/too-many-requests':'Trop d\'essais. Réessayez dans quelques minutes.','auth/popup-closed-by-user':'Connexion annulée.','auth/network-request-failed':'Pas de connexion Internet.','auth/requires-recent-login':'Pour cette action, reconnectez-vous d\'abord.','auth/unauthorized-domain':'Ce domaine n\'est pas autorisé dans Firebase (Authentication › Paramètres › Domaines autorisés).','auth/operation-not-allowed':'Ce mode de connexion n\'est pas activé dans Firebase.'})[c]||('Erreur : '+(e&&e.message||c))}
+function authMsg(e){const c=(e&&e.code)||'';if(c==='x/age')return 'Cochez la case sur l\'âge pour créer un compte.';if(c==='x/efface')return 'Une partie de vos données n\'a pas pu être effacée. Vérifiez votre connexion, puis réessayez : votre compte existe encore.';if(c==='x/occupe')return 'Beaucoup de messages arrivent en ce moment. Réessayez dans une minute.';if(c==='x/navig')return 'La connexion Google ne marche pas dans ce navigateur.';if(c==='x/annule')return 'Cette demande a été annulée par l\'autre membre.';if(/api-key/.test(c))return 'Configuration Firebase invalide : vérifiez firebase-config.js.';if(/configuration-not-found/.test(c))return 'La connexion n\'est pas encore activée dans Firebase (Authentication › Commencer).';return ({'auth/invalid-email':"Adresse courriel invalide.",'auth/missing-password':'Entrez un mot de passe.','auth/weak-password':'Mot de passe trop faible (8 caractères minimum, avec lettres et chiffres).','auth/email-already-in-use':'Un compte existe déjà avec ce courriel. Connectez-vous.','auth/invalid-credential':'Courriel ou mot de passe incorrect.','auth/wrong-password':'Courriel ou mot de passe incorrect.','auth/user-not-found':'Aucun compte avec ce courriel.','auth/too-many-requests':'Trop d\'essais. Réessayez dans quelques minutes.','auth/popup-closed-by-user':'Connexion annulée.','auth/cancelled-popup-request':'Connexion annulée.','auth/popup-blocked':'Votre navigateur a bloqué la fenêtre Google. Touchez le bouton encore une fois ; si elle reste bloquée, permettez les fenêtres pour ce site.','auth/network-request-failed':'Pas de connexion Internet.','auth/requires-recent-login':'Pour cette action, reconnectez-vous d\'abord.','auth/unauthorized-domain':'Ce domaine n\'est pas autorisé dans Firebase (Authentication › Paramètres › Domaines autorisés).','auth/operation-not-allowed':'Ce mode de connexion n\'est pas activé dans Firebase.'})[c]||('Erreur : '+(e&&e.message||c))}
 // --- connexion ---
-async function onAuth(u){FB.user=u;LS.set('fbu',!!u);setTimeout(()=>authReadyRes&&authReadyRes(),0);if(u&&!$('#wel').hidden){$('#wel').hidden=true;LS.set('welcome',Date.now())}FB.admin=false;FB.blocked=false;FB.prof=null;
+function onAuth(u){const k=u?u.uid:'';if(FB.auP&&FB.auK===k)return FB.auP;FB.auK=k;const q=FB.auP=onAuthRun(u).finally(()=>{if(FB.auP===q)FB.auP=null});return q}
+async function onAuthRun(u){FB.user=u;FB.synced=false;LS.set('fbu',!!u);if(!u)leaveAccount();setTimeout(()=>authReadyRes&&authReadyRes(),0);if(u&&!$('#wel').hidden){$('#wel').hidden=true;LS.set('welcome',Date.now())}FB.admin=false;FB.blocked=false;FB.prof=null;
   if(u){try{if(await FB.db.collection('blocked').doc(u.uid).get().then(d=>d.exists,()=>false)){FB.blocked=true;FB.prof=(await uref(u.uid).get()).data()||{};throw new Error('compte suspendu')}
     const r=uref(u.uid),s=await r.get();
+      if(!s.exists){if(!AGE_OK()&&!confirm('Pour créer un compte, il faut avoir 14 ans ou plus, ou l\'accord d\'un parent. Est-ce votre cas ?')){await u.delete().catch(()=>FB.auth.signOut());toast('Aucun compte n\'a été créé.');return}
+        FB.ageOk=false}
       if(!s.exists)await r.set({name:(u.displayName||'Membre').slice(0,40),email:u.email||'',createdAt:TS(),lastSeen:TS(),blocked:false});
       else await r.update({lastSeen:TS(),email:u.email||''}).catch(()=>{});
       FB.prof=(await r.get()).data()||{};FB.blocked=!!FB.prof.blocked;
       try{const a=await FB.db.collection('admins').doc(u.uid).get();FB.admin=a.exists;FB.admInfo=a.exists?'':'aucun document admins/'+u.uid+' dans Firestore'}catch(x){FB.admin=false;FB.admInfo='lecture refusée ('+(x.code||x.message)+') : vérifiez les règles publiées'}
-      if(!FB.blocked){await cloudPull();await ensureProfile().catch(e=>console.warn('profil',e));await loadFriends().catch(e=>console.warn('amis',e));pushStats();const pi=LS.get('pendInvite',null);if(pi){LS.set('pendInvite',null);handleInvite(pi)}}}catch(e){console.warn(e);FB.sync='Synchronisation impossible pour l\'instant.'}}
+      if(!FB.blocked){if(!adopt(u.uid)){alert('La mémoire du navigateur est pleine : exportez votre carnet, puis effacez-le pour vous connecter.');await FB.auth.signOut();return}await cloudSync();await ensureProfile().catch(e=>console.warn('profil',e));await loadFriends().catch(e=>console.warn('amis',e));pushStats();const pi=LS.get('pendInvite',null);if(pi){LS.set('pendInvite',null);handleInvite(pi)}}}catch(e){console.warn(e);if(!FB.blocked)syncLater()}}
   acctBtn();const h=location.hash.slice(1);if(h==='compte'||h==='admin')route()}
 function acctBtn(){const b=$('#acct');if(!b)return;const u=FB.user;b.textContent=u?((FB.prof&&FB.prof.name)||u.email||'?').trim().charAt(0).toUpperCase():'';b.classList.toggle('in',!!u);b.title=u?'Mon compte':'Se connecter';
   if(!u)b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'}
 // --- synchronisation du carnet et des traces ---
 function ckSummary(){return {np:Object.keys(CK.p).length,nt:Object.keys(CK.t).length,nv:Object.keys(CK.v||{}).length,ntr:TRACKS.length,peaks:Object.keys(CK.p).slice(0,400),trails:Object.keys(CK.t).slice(0,400)}}
-async function cloudPull(){const uid=FB.user.uid,r=uref(uid);FB.sync='Synchronisation…';
-  const [cs,ts]=await Promise.all([r.collection('data').doc('carnet').get(),r.collection('tracks').get()]);
-  const cloud=cs.exists?JSON.parse(cs.data().ck||'{}'):null,ctr=ts.docs.map(d=>{try{return JSON.parse(d.data().t)}catch(e){return null}}).filter(Boolean);
-  const same=LS.get('syncUid',null)===uid;
-  FB.adopting=true;
-  if(cloud){for(const k of ['p','w','t','tw','n','r','v']){const c=cloud[k]||{};if(same)CK[k]=Object.assign({},c);else CK[k]=Object.assign({},c,CK[k]||{})}}migCK();
-  if(same)TRACKS=ctr.slice();else{const ids=new Set(TRACKS.map(t=>t.id));for(const t of ctr)if(!ids.has(t.id))TRACKS.push(t)}
-  LS.set('carnet',CK);saveTracksLocal();LS.set('syncUid',uid);FB.adopting=false;
-  renderCarnetHome();trackLines();if(cur&&document.body.classList.contains('map'))markDone();
-  await cloudPush(true);FB.sync='Carnet synchronisé.';if(location.hash==='#carnet')PG.carnet()}
-function cloudSoon(){if(!FB.user||FB.blocked||FB.adopting)return;clearTimeout(FB.pushT);FB.pushT=setTimeout(()=>cloudPush().catch(e=>console.warn(e)),1500)}
-async function cloudPush(all){if(!FB.user||FB.blocked)return;const r=uref(FB.user.uid),ck={};for(const k of ['p','w','t','tw','n','r','v'])ck[k]=CK[k]||{};
-  await r.collection('data').doc('carnet').set({ck:JSON.stringify(ck),at:TS()});
-  await r.update(Object.assign({lastSeen:TS()},ckSummary())).catch(()=>{});pushStats();
-  // traces : une par document ; on retire celles supprimées
-  const ts=await r.collection('tracks').get(),have=new Set(ts.docs.map(d=>d.id)),want=new Set(TRACKS.map(t=>t.id));
-  for(const t of TRACKS)if(all||!have.has(t.id)){const s=JSON.stringify(t);if(s.length<900000)await r.collection('tracks').doc(t.id).set({t:s,at:TS()})}
-  for(const d of ts.docs)if(!want.has(d.id))await d.ref.delete()}
+// Fusion à trois : dernier état commun, cet appareil, compte en ligne. Un appareil n'efface jamais ce qu'un autre vient d'ajouter,
+// et ce qui est coché sans réseau reste marqué comme « à envoyer » jusqu'à ce que ce soit en ligne.
+const ckSnap=()=>{const o={};for(const k of CKK)o[k]=Object.assign({},CK[k]);return o},eqv=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const sameCK=(a,b)=>CKK.every(k=>{const x=Object.keys(a[k]);return x.length===Object.keys(b[k]).length&&x.every(q=>has(b[k],q)&&eqv(a[k][q],b[k][q]))});
+const trSig=t=>t.n+'|'+t.km+'|'+t.pts.length;
+function merge3(base,loc,cloud){const out={};for(const k of CKK){const b=base?base[k]:{},l=loc[k],c=cloud[k],o=out[k]={};
+    for(const q of new Set([...Object.keys(c),...Object.keys(l)])){const inL=has(l,q);
+      const mine=has(b,q)?!inL||!eqv(l[q],b[q]):inL;   // changé ici depuis le dernier état commun : cet appareil gagne
+      if(mine){if(inL)o[q]=l[q]}else if(has(c,q))o[q]=c[q]}}return out}
+function setCK(c){for(const k of CKK)CK[k]=c[k]}
+function refreshCarnet(){renderCarnetHome();trackLines();refreshCK();if(cur&&document.body.classList.contains('map'))markDone();if(location.hash==='#carnet')PG.carnet()}
+const hasCarnet=()=>TRACKS.length||CKK.some(k=>Object.keys(CK[k]).length);
+// Met de côté ce qui n'est pas encore en ligne (ou tout, pour un carnet sans compte), puis vide le carnet affiché. 'vide' : rien à garder ; 'garde' : mis de côté ; false : mémoire pleine.
+function shelve(uid){const g={ck:null,base:null,tr:[],btr:{}};if(SB?!sameCK(CK,SB):CKK.some(k=>Object.keys(CK[k]).length)){g.ck=ckSnap();g.base=SB}
+  const ids=new Set(TRACKS.map(t=>t.id));for(const t of TRACKS)if(!STR||STR[t.id]!==trSig(t)){g.tr.push(t);if(STR&&has(STR,t.id))g.btr[t.id]=STR[t.id]}
+  if(STR)for(const id of Object.keys(STR))if(!ids.has(id))g.btr[id]=STR[id];
+  const need=!!g.ck||g.tr.length>0||Object.keys(g.btr).length>0;
+  if(need){const o=LS.get('garde:'+uid,null);if(isObj(o)){if(o.ck){g.ck=merge3(null,g.ck||cleanCK({}),cleanCK(o.ck));g.base=g.base||o.base}for(const t of Array.isArray(o.tr)?o.tr:[])if(t&&!g.tr.some(x=>x.id===t.id))g.tr.push(t);g.btr=Object.assign({},o.btr,g.btr)}
+    LS.del('carnet');LS.del('tracks');if(!LS.set('garde:'+uid,g)){LS.set('carnet',CK);LS.set('tracks',TRACKS);return false}}
+  setCK(cleanCK({}));TRACKS=[];SUID=SB=STR=null;for(const k of ['syncBase','syncTr','syncUid','syncWipe'])LS.del(k);LS.set('carnet',CK);LS.set('tracks',TRACKS);return need?'garde':'vide'}
+// Ramène ce qui avait été mis de côté pour ce compte ('' : carnet sans compte de l'appareil).
+function unshelve(uid){const g=LS.get('garde:'+uid,null);if(!isObj(g))return;setCK(merge3(null,ckSnap(),cleanCK(g.ck)));
+  for(const t of (Array.isArray(g.tr)?g.tr:[]).map(cleanTrack))if(t&&!TRACKS.some(x=>x.id===t.id))TRACKS.push(t);
+  if(uid){SB=isObj(g.base)?cleanCK(g.base):null;STR=isObj(g.btr)&&Object.keys(g.btr).length?g.btr:null}
+  if(LS.set('carnet',CK)&&LS.set('tracks',TRACKS))LS.del('garde:'+uid)}
+// Le carnet de cet appareil devient celui du compte. Deux comptes ne sont jamais mélangés ; un carnet sans compte n'est ajouté que si la personne le veut.
+function adopt(uid){if(SUID===uid){phOwn(uid,uid);return true}
+  if(SUID){const o=SUID;if(!shelve(o))return false;phOwn(o,o)}
+  else if(hasCarnet()){const n=k=>Object.keys(CK[k]).length;
+    if(confirm(`Ce navigateur contient un carnet sans compte (sommets : ${n('p')}, randonnées : ${n('t')}, voies : ${n('v')}, traces : ${TRACKS.length}).\n\nOK : l'ajouter à votre compte.\nAnnuler : le laisser de côté ; il reviendra quand vous vous déconnecterez.`))phOwn('',uid);
+    else{if(!shelve(''))return false;phOwn('','')}}
+  else phOwn('','');
+  SUID=uid;SB=STR=null;unshelve(uid);LS.set('syncUid',uid);keepCK();saveTracksLocal();return true}
+// Déconnexion : le carnet est en ligne, il quitte cet appareil (téléphone ou ordinateur partagé).
+function leaveAccount(quiet){const o=SUID;if(!o)return;
+  if(!SB&&!STR&&!FB.leaving){SUID=null;LS.del('syncUid');return}   // déconnecté avec une ancienne version du site : ce carnet reste celui de l'appareil
+  const r=shelve(o);if(!r){toast('Vous êtes déconnecté, mais la mémoire du navigateur est pleine : votre carnet est resté sur cet appareil.');return}
+  phOwn(o,o);unshelve('');if(quiet)return;refreshCarnet();
+  toast(r==='vide'?'Vous êtes déconnecté. Votre carnet est en ligne et a été retiré de cet appareil.':'Vous êtes déconnecté. Vos derniers changements seront envoyés à votre prochaine connexion sur cet appareil.')}
+// autre onglet du même navigateur : on reprend ce qu'il vient d'enregistrer
+let stoT=null;addEventListener('storage',e=>{if(e.key!==null&&!['carnet','tracks','syncUid','syncBase','syncTr'].includes(e.key))return;clearTimeout(stoT);stoT=setTimeout(()=>{SUID=LS.get('syncUid',null);loadBase(SUID);setCK(cleanCK(LS.get('carnet',{})));TRACKS=loadTracks();refreshCarnet()},80)});
+function cloudSoon(){if(!FB.user||FB.blocked)return;clearTimeout(FB.pushT);FB.pushT=setTimeout(()=>cloudSync().catch(e=>{console.warn(e);syncLater()}),1500)}
+function syncLater(){FB.sync='Pas encore en ligne : vos changements sont gardés sur cet appareil et partiront au retour du réseau.';FB.rt=Math.min((FB.rt||5e3)*2,6e5);clearTimeout(FB.rtT);
+  FB.rtT=setTimeout(()=>{if(!FB.user||FB.blocked||FB.leaving)return;if(FB.synced)cloudSoon();else onAuth(FB.user)},FB.rt)}
+addEventListener('online',()=>{if(FB.user&&!FB.blocked){FB.rt=1e3;syncLater()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&FB.synced&&Date.now()-FB.lastSync>3e5)cloudSoon()});
+function cloudSync(){if(!FB.user||FB.blocked||FB.leaving)return Promise.resolve();if(FB.run){FB.again=true;return FB.run}
+  return FB.run=(async()=>{do{FB.again=false;await syncOnce()}while(FB.again&&FB.user&&!FB.leaving)})().finally(()=>{FB.run=null})}
+async function syncOnce(){const uid=FB.user.uid;if(SUID!==uid)return;const r=uref(uid),doc=r.collection('data').doc('carnet'),wipe=LS.get('syncWipe',false),L=ckSnap(),mine=()=>FB.user&&FB.user.uid===uid&&SUID===uid;
+  if(!FB.synced)FB.sync='Synchronisation…';
+  let fus,had;
+  await FB.db.runTransaction(async tx=>{const s=await tx.get(doc);let c=null;had=s.exists;if(had)try{c=cleanCK(JSON.parse(s.data().ck))}catch(e){}
+    fus=wipe?merge3(null,L,cleanCK({})):merge3(c?SB:null,L,c||cleanCK({}));migCK(fus);if(!c||!sameCK(fus,c))tx.set(doc,{ck:JSON.stringify(fus),at:TS()})});
+  if(!mine())return;
+  const now=merge3(L,ckSnap(),fus),chg=!sameCK(now,CK);setCK(now);const old=SB;SB=fus;if(!keepCK())SB=old;   // merge3(L, …) : garde ce qui a été coché pendant l'envoi
+  const chT=await syncTracks(r.collection('tracks'),had?STR:null,wipe,mine);if(!mine())return;
+  if(wipe)LS.del('syncWipe');if(chg||chT)refreshCarnet();
+  FB.synced=true;FB.lastSync=Date.now();FB.rt=0;clearTimeout(FB.rtT);FB.sync='Carnet synchronisé.';if(!sameCK(CK,fus))FB.again=true;
+  await r.update(Object.assign({lastSeen:TS()},ckSummary())).catch(()=>{});
+  const ids=TRACKS.map(t=>t.id).slice(0,500);if(!eqv(ids,(FB.prof&&FB.prof.trk)||[]))await r.update({trk:ids}).then(()=>{if(FB.prof)FB.prof.trk=ids}).catch(()=>{});   // pour pouvoir tout effacer sur demande, sans lire les traces
+  pushStats()}
+// Traces : un document chacune. On ne relit tout le dossier qu'au début de la visite ; ensuite, seulement ce qui a changé ici.
+async function syncTracks(col,base,wipe,mine){let C=null;if(!FB.synced||!base||wipe){C=new Map();for(const d of (await col.get({source:'server'})).docs){let t=null;try{t=cleanTrack(Object.assign(JSON.parse(d.data().t),{id:d.id}))}catch(e){}C.set(d.id,t)}}
+  const b=base||{},loc=new Map(TRACKS.map(t=>[t.id,t])),on=id=>C?C.has(id):has(b,id),tr={},drop=new Set(),repl=new Map(),add=[];
+  const put=t=>col.doc(t.id).set({t:JSON.stringify(t),at:TS()});
+  for(const id of new Set([...loc.keys(),...(C?C.keys():[]),...Object.keys(b)])){if(!mine())return false;const l=loc.get(id),c=C&&C.get(id);
+    if(l){const s=trSig(l),kept=has(b,id)&&b[id]===s&&!wipe;   // kept : pas modifiée ici depuis le dernier état commun
+      if(!on(id)){if(kept){drop.add(id);continue}await put(l)}
+      else if(C){if(!c||trSig(c)!==s){if(kept&&c){repl.set(id,c);tr[id]=trSig(c);continue}await put(l)}}
+      else if(!kept)await put(l);
+      tr[id]=s}
+    else if(on(id)){if(wipe||has(b,id))await col.doc(id).delete();else if(c){add.push(c);tr[id]=trSig(c)}}}
+  if(!mine())return false;const old=TRACKS,oldS=STR,chg=drop.size||repl.size||add.length;
+  if(chg)TRACKS=TRACKS.filter(t=>!drop.has(t.id)).map(t=>repl.get(t.id)||t).concat(add.filter(a=>!TRACKS.some(t=>t.id===a.id)));
+  STR=tr;if(!saveTracksLocal()){TRACKS=old;STR=oldS;return false}
+  if(TRACKS.some(t=>STR[t.id]!==trSig(t))||Object.keys(STR).some(id=>!TRACKS.some(t=>t.id===id)))FB.again=true;return !!chg}
 // --- actions du compte ---
 const VERIF=()=>({url:location.origin+location.pathname+'#compte'});
 async function signUp(name,email,pw){if(String(pw).length<8||!/[A-Za-z]/.test(pw)||!/[0-9]/.test(pw))throw {code:'auth/weak-password'};if(!AGE_OK())throw {code:'x/age'};const c=await FB.auth.createUserWithEmailAndPassword(email,pw);if(name)await c.user.updateProfile({displayName:name});await c.user.sendEmailVerification(VERIF()).catch(()=>{});await onAuth(c.user);toast('Compte créé ! Un courriel de confirmation a été envoyé à '+email+' (regardez aussi les courriels indésirables).');if(name){await uref(c.user.uid).update({name}).catch(()=>{});FB.prof=Object.assign({},FB.prof,{name});await ensureProfile().catch(()=>{});pushStats();acctBtn();if(location.hash==='#compte')PG.compte()}}
 async function signIn(email,pw){await FB.auth.signInWithEmailAndPassword(email,pw)}
 async function signGoogle(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
-  // fenêtre Google (popup) partout : la redirection échoue sur Safari quand le site et firebaseapp.com ont des domaines différents
-  try{await FB.auth.signInWithPopup(p)}catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||''))return FB.auth.signInWithRedirect(p);throw e}}
-async function deleteMe(){const u=FB.user,r=uref(u.uid),db=FB.db;
-  try{const fl=await fcol(u.uid).get();for(const d of fl.docs){await fcol(d.id).doc(u.uid).delete().catch(()=>{});await d.ref.delete()}
-    const ac=await db.collection('activity').doc(u.uid).collection('items').get();for(const d of ac.docs)await d.ref.delete();
-    const ou=await db.collection('outings').where('members','array-contains',u.uid).get();for(const d of ou.docs)if(d.data().by===u.uid)await d.ref.delete();
-    await db.collection('stats').doc(u.uid).delete().catch(()=>{});if(FB.code)await cref(FB.code).delete().catch(()=>{});await db.collection('profiles').doc(u.uid).delete().catch(()=>{})}catch(e){console.warn('nettoyage amis',e)}
-  try{for(const c of ['reviews','reports']){const q=await db.collection(c).where('uid','==',u.uid).get();for(const d of q.docs)await d.ref.delete()}}catch(e){console.warn('nettoyage avis',e)}
-for(const c of ['data','tracks']){const s=await r.collection(c).get();for(const d of s.docs)await d.ref.delete()}await r.delete();await u.delete();LS.set('syncUid',null)}
-
-
+  await googleWin(()=>FB.auth.signInWithPopup(p))}
+// Fenêtre Google. Jamais de redirection : elle échoue quand le site et firebaseapp.com ont des domaines différents.
+// Dans le navigateur intégré d'une autre application (Instagram, Messenger…), Google refuse la connexion et la page reste blanche : on explique quoi faire.
+const inApp=()=>{const a=navigator.userAgent||'';return !isStandalone()&&(/Instagram|FBAN|FBAV|FB_IAB|Messenger|Barcelona|Snapchat|TikTok|musical_ly|Bytedance|LinkedInApp|Pinterest|Twitter|MicroMessenger|\bLine\/|; wv\)/i.test(a)||/AppleWebKit/.test(a)&&!/Safari\//.test(a))};
+async function googleWin(open){const mark=v=>{try{v?sessionStorage.setItem('gwin',v):sessionStorage.removeItem('gwin')}catch(e){}};
+  if(inApp()){openOutside();throw {code:'x/navig'}}
+  mark('1');try{return await open()}catch(e){if(/operation-not-supported/.test((e&&e.code)||'')){openOutside();throw {code:'x/navig'}}throw e}finally{mark('')}}
+function openOutside(){if(document.querySelector('.vdlg.gout'))return;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,back=document.activeElement,d=document.createElement('div');d.className='vdlg gout';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','gouth');
+  d.innerHTML=`<div class="vbox"><h2 id="gouth">${ios?'Ouvrez le site dans Safari':'Ouvrez le site dans votre navigateur'}</h2><p>Vous êtes dans le navigateur d'une autre application. Google n'y permet pas la connexion.</p>
+   <ol><li>${ios?'Touchez le carré avec une flèche ou le menu ⋯, puis « Ouvrir dans Safari ».':'Touchez le menu ⋮ ou ⋯, puis « Ouvrir dans le navigateur ».'}</li><li>Touchez de nouveau « Continuer avec Google ».</li></ol>
+   ${FB.user?'':'<p class="sub">Vous pouvez aussi rester ici et créer un compte avec votre courriel et un mot de passe.</p>'}<div class="acts"><button class="pri" data-c>Copier le lien</button><button data-x>Fermer</button></div></div>`;
+  document.body.appendChild(d);const close=()=>{d.remove();if(back&&back.isConnected)back.focus()};d.querySelector('[data-x]').onclick=close;d.onclick=e=>{if(e.target===d)close()};d.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  d.querySelector('[data-c]').onclick=async()=>{const l=location.origin+location.pathname+'#compte';try{await navigator.clipboard.writeText(l);toast('Lien copié : collez-le dans Safari ou Chrome.')}catch(e){prompt('Copiez ce lien :',l)}};d.querySelector('[data-c]').focus()}
+// revenu avec « Précédent » pendant que la fenêtre Google remplaçait le site : navigateur intégré qui ne dit pas son nom
+addEventListener('pageshow',e=>{let m=null;try{m=sessionStorage.getItem('gwin');sessionStorage.removeItem('gwin')}catch(x){}const n=performance.getEntriesByType('navigation')[0];if(m&&(e.persisted||n&&n.type==='back_forward'))openOutside()});
+// identité confirmée avant d'effacer quoi que ce soit : sinon la suppression pouvait s'arrêter à moitié
+const withPw=u=>(u.providerData||[]).some(x=>x&&x.providerId==='password');
+async function reauth(pw){const u=FB.user;if(withPw(u))await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,pw));else await googleWin(()=>u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()))}
+const denied=e=>{if((e&&e.code)!=='permission-denied')throw e},eachDoc=async(q,f)=>{for(const d of (await q.get({source:'server'})).docs)await(f?f(d):d.ref.delete())};
+const phDoc=id=>FB.db.collection('reviewPhotos').doc(id);
+async function delReview(id){await phDoc(id).delete().catch(denied);await FB.db.collection('reviews').doc(id).delete()}
+// retire une personne d'une sortie de groupe (refusé tant que les anciennes règles sont en place)
+const dropFrom=(d,uid)=>{const x=firebase.firestore.FieldValue.delete();return d.ref.update({members:d.data().members.filter(m=>m!==uid),['names.'+uid]:x,['resp.'+uid]:x}).catch(denied)};
+async function deleteMe(){const u=FB.user,uid=u.uid,r=uref(uid),db=FB.db,bad=[];clearTimeout(FB.pushT);clearTimeout(FB.rtT);if(FB.run)await FB.run.catch(()=>{});FB.leaving=true;
+  const step=async(n,f)=>{try{await f()}catch(e){console.warn('effacement',n,e);bad.push(n)}};
+  try{
+    await step('amis',()=>eachDoc(fcol(uid),async d=>{await fcol(d.id).doc(uid).delete();await d.ref.delete()}));
+    await step('activité',()=>eachDoc(db.collection('activity').doc(uid).collection('items')));
+    await step('sorties',()=>eachDoc(db.collection('outings').where('members','array-contains',uid),d=>d.data().by===uid?d.ref.delete():dropFrom(d,uid)));
+    await step('avis',()=>eachDoc(db.collection('reviews').where('uid','==',uid),d=>delReview(d.id)));
+    await step('signalements',()=>eachDoc(db.collection('reports').where('uid','==',uid)));
+    await step('statistiques',()=>db.collection('stats').doc(uid).delete());
+    await step('profil',async()=>{const q=await db.collection('profiles').doc(uid).get(),c=FB.code||(q.exists&&q.data().code);if(c)await cref(c).get().then(d=>d.exists&&d.data().uid===uid?d.ref.delete():null).catch(denied);if(q.exists)await q.ref.delete()});
+    await step('carnet',()=>eachDoc(r.collection('data')));await step('traces',()=>eachDoc(r.collection('tracks')));
+    if(bad.length)throw {code:'x/efface'};await r.delete();
+    // le carnet de ce navigateur redevient un carnet sans compte
+    SUID=SB=STR=null;for(const k of ['syncBase','syncTr','syncUid','syncWipe'])LS.del(k);phOwn(uid,'');
+    await u.delete()}finally{FB.leaving=false}}
 
 // ================= BOUTONS DE ZOOM =================
 let zAnim=null;
@@ -2811,6 +2922,10 @@ async function resizePhoto(file){const img=await new Promise((res,rej)=>{const i
 // appelle f quand l'élément approche de l'écran (IntersectionObserver ne se déclenchait pas pour ce bloc vide dans le panneau)
 function whenNear(el,f){const c=()=>{if(!el.isConnected){off();return}if(el.getBoundingClientRect().top<innerHeight+300){off();f()}},off=()=>document.removeEventListener('scroll',c,true);
   document.addEventListener('scroll',c,{capture:true,passive:true});setTimeout(c,600)}
+// photo d'un avis : téléchargée seulement si la personne la demande (les anciens avis la contiennent encore)
+function reviewPhoto(box,r){const show=src=>{const im=document.createElement('img');im.src=src;im.alt='Photo du sentier';im.loading='lazy';im.onclick=()=>{const w=window.open();if(!w)return;const g=w.document.createElement('img');g.src=im.src;g.alt=im.alt;g.style.maxWidth='100%';w.document.body.appendChild(g)};return im};
+  if(okPhoto(r.photo)){box.appendChild(show(r.photo));return}if(r.ph!==true)return;
+  const b=document.createElement('button');b.className='lglink rvph';b.textContent='Voir la photo';b.onclick=async()=>{b.disabled=true;try{const s=await phDoc(r.id).get(),v=s.exists&&s.data().photo;if(!okPhoto(v))throw 0;b.replaceWith(show(v))}catch(e){b.textContent='Photo non disponible'}};box.appendChild(b)}
 async function loadReviews(m,k,t){const box=$('#revs');if(!box)return;const ok=await fbLoad();
   if(!ok){box.innerHTML='<h2 class="s">Avis et conditions</h2><p class="sub">Les avis sont disponibles sur le site public sommets-quebec.github.io.</p>';return}
   const key=m.id+'/'+k;let L=[];
@@ -2825,8 +2940,8 @@ async function loadReviews(m,k,t){const box=$('#revs');if(!box)return;const ok=a
   for(const r of L.slice(0,30)){const d=document.createElement('div');d.className='rv';
     d.innerHTML=`<div class="h"><span class="stars">${starsTxt(r.rating||0)}</span><b></b><small>${esc(when(r))}${r.date?' · sortie du '+esc(r.date):''}</small>${r.cond?`<span class="cond${condWarn(r.cond)?' warn':''}">${esc(condTxt(r.cond))}</span>`:''}</div><p></p>`;
     d.querySelector('b').textContent=r.name||'Membre';d.querySelector('p').textContent=r.text||'';
-    if(okPhoto(r.photo)){const im=document.createElement('img');im.src=r.photo;im.alt='Photo du sentier';im.loading='lazy';im.onclick=()=>{const w=window.open();if(!w)return;const g=w.document.createElement('img');g.src=im.src;g.alt=im.alt;g.style.maxWidth='100%';w.document.body.appendChild(g)};d.appendChild(im)}
-    if(FB.user&&(r.uid===FB.user.uid||FB.admin)){const b=document.createElement('button');b.className='lglink';b.textContent=r.uid===FB.user.uid?'Supprimer mon avis':'Supprimer (admin)';b.onclick=async()=>{if(confirm('Supprimer cet avis ?')){await FB.db.collection('reviews').doc(r.id).delete();loadReviews(m,k,t)}};d.appendChild(b)}
+    reviewPhoto(d,r);
+    if(FB.user&&(r.uid===FB.user.uid||FB.admin)){const b=document.createElement('button');b.className='lglink';b.textContent=r.uid===FB.user.uid?'Supprimer mon avis':'Supprimer (admin)';b.onclick=async()=>{if(confirm('Supprimer cet avis ?')){try{await delReview(r.id)}catch(x){alert(authMsg(x))}loadReviews(m,k,t)}};d.appendChild(b)}
     list.appendChild(d)}
   const F=$('#rvform');
   if(!FB.user){F.innerHTML=`<p class="sub"><button class="lglink" data-go="compte">Connectez-vous</button> pour laisser un avis, une photo ou l'état du sentier.</p>`;return}
@@ -2846,8 +2961,11 @@ async function loadReviews(m,k,t){const box=$('#revs');if(!box)return;const ok=a
     $('#rvp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{ph=await resizePhoto(f);const v=$('#rvpv');v.src=ph;v.hidden=false}catch(x){$('#rve').textContent='Photo impossible à ajouter.'}};
     $('#rvc').onclick=()=>loadReviews(m,k,t);
     $('#rvs').onclick=async()=>{const tx=$('#rvt').value.trim();if(!st){$('#rve').textContent='Choisissez une note (étoiles).';return}
-      const doc={key,mid:m.id,ti:k,tn:String(t.n).slice(0,120),mn:m.n,uid:FB.user.uid,name:myName(),rating:st,cond:cd,date:$('#rvd').value||'',text:tx.slice(0,700),at:TS()};if(ph)doc.photo=ph;
-      $('#rvs').disabled=true;try{const rid=`${doc.uid}_${m.id}_${k}`;await FB.db.collection('reviews').doc(rid).set(doc);for(const o of L)if(o.uid===doc.uid&&o.id!==rid)await FB.db.collection('reviews').doc(o.id).delete().catch(()=>{});toast('Merci ! Votre avis est publié.');friendActReview(m,{n:t.n,i:k},st);loadReviews(m,k,t)}catch(x){$('#rve').textContent='Envoi impossible : '+authMsg(x);$('#rvs').disabled=false}}}}
+      const doc={key,mid:m.id,ti:k,tn:String(t.n).slice(0,120),mn:m.n,uid:FB.user.uid,name:myName(),rating:st,cond:cd,date:$('#rvd').value||'',text:tx.slice(0,700),at:TS()};
+      $('#rvs').disabled=true;try{const rid=`${doc.uid}_${m.id}_${k}`,rv=FB.db.collection('reviews').doc(rid),b=FB.db.batch();
+        b.set(rv,ph?Object.assign({ph:true},doc):doc);if(ph)b.set(phDoc(rid),{uid:doc.uid,photo:ph,at:TS()});else b.delete(phDoc(rid));
+        await b.commit().catch(e=>{denied(e);return rv.set(ph?Object.assign({photo:ph},doc):doc)});   // anciennes règles : photo dans l'avis
+        for(const o of L)if(o.uid===doc.uid&&o.id!==rid)await delReview(o.id).catch(()=>{});toast('Merci ! Votre avis est publié.');friendActReview(m,{n:t.n,i:k},st);loadReviews(m,k,t)}catch(x){$('#rve').textContent='Envoi impossible : '+authMsg(x);$('#rvs').disabled=false}}}}
 
 // ================= AMIS : codes, demandes, fil d'activité, défis, sorties de groupe =================
 const FR={list:[],ready:false,badge:0};
@@ -2857,6 +2975,11 @@ const NOMRES=/admin|mod[eé]rat|sommets de l/i;   // noms réservés : un membre
 const myName=()=>{const n=String((FB.prof&&FB.prof.name)||(FB.user&&FB.user.displayName)||'').trim().slice(0,40);return !n||(!FB.admin&&NOMRES.test(n))?'Membre':n};
 const shareOn=()=>!!(FB.prof&&FB.prof.share===true);
 const cref=c=>FB.db.collection('codes').doc(c);
+// couper le partage retire aussi ce qui avait déjà été partagé
+async function setShare(v,box){const uid=FB.user.uid;try{await uref(uid).update({share:v});FB.prof=Object.assign({},FB.prof,{share:v});
+    if(v)pushStats();else{await FB.db.collection('stats').doc(uid).delete();await eachDoc(FB.db.collection('activity').doc(uid).collection('items'))}
+    toast(v?'Vos amis verront vos prochaines sorties.':'Partage coupé : vos amis ne voient plus vos sorties, même les anciennes.')}
+  catch(e){box.checked=shareOn();toast('Changement impossible : '+authMsg(e))}}
 // membre derrière un code : fiche codes/<code>, sinon ancienne recherche (tant que les anciennes règles sont en place)
 async function codeOwner(code){let e1=null;try{const d=await cref(code).get();if(d.exists)return {id:d.data().uid,name:d.data().name}}catch(e){e1=e}
   try{const q=await FB.db.collection('profiles').where('code','==',code).limit(1).get();return q.empty?null:{id:q.docs[0].id,name:q.docs[0].data().name}}catch(e){if(e1)throw e1;return null}}
@@ -2871,6 +2994,7 @@ async function pushStats(){if(!FB.user||FB.blocked||!shareOn())return;await FB.d
 async function loadFriends(){if(!FB.user)return [];const s=await fcol(FB.user.uid).get();FR.list=s.docs.map(d=>Object.assign({id:d.id},d.data()));FR.ready=true;await badgeUpdate();return FR.list}
 async function badgeUpdate(){let n=FR.list.filter(f=>f.status==='pending').length;
   try{const q=await FB.db.collection('outings').where('members','array-contains',FB.user.uid).get();const td=todayLocal();
+    const my=q.docs.filter(d=>d.data().by===FB.user.uid).map(d=>d.id).sort().slice(0,500);if(!eqv(my,(FB.prof&&FB.prof.out)||[]))uref(FB.user.uid).update({out:my}).then(()=>{if(FB.prof)FB.prof.out=my}).catch(()=>{});   // identifiants seulement : pour tout effacer sur demande
     n+=q.docs.filter(d=>{const o=d.data();return o.by!==FB.user.uid&&outOk(o)&&(o.date||'')>=td&&!(o.resp&&o.resp[FB.user.uid])}).length}catch(e){}
   FR.badge=n;const b=$('#acct');if(b)b.dataset.badge=n||'';document.querySelectorAll('[data-go="amis"]').forEach(x=>x.dataset.badge=n||'')}
 // --- activité (visible par les amis acceptés seulement) ---
@@ -2882,22 +3006,29 @@ async function friendAct(kind,key){if(!FB.user||FB.blocked||!shareOn())return;le
   try{await FB.db.collection('activity').doc(FB.user.uid).collection('items').add({type,ref,go,label:String(label).slice(0,120),sub:String(sub).slice(0,160),name:myName(),at:TS()})}catch(e){console.warn('act',e)}}
 async function friendActReview(m,t,st){if(!FB.user||!shareOn())return;try{await FB.db.collection('activity').doc(FB.user.uid).collection('items').add({type:'review',ref:m.id,go:`m-${m.id}/t-${t.i!=null?t.i:''}`,label:String(t.n).slice(0,120),sub:`${m.n} · ${'★'.repeat(st)}`,name:myName(),at:TS()})}catch(e){}}
 // --- demandes d'amitié ---
-async function addFriendByCode(code){code=String(code||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length<4)throw new Error('Code invalide.');
+async function addFriendByCode(code,ask){code=String(code||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length<4)throw new Error('Code invalide.');
   if(code===FB.code)throw new Error('C\'est votre propre code !');
   const o=await codeOwner(code);if(!o)throw new Error('Aucun membre avec ce code.');
   const fid=o.id,fname=String(o.name||'Membre').slice(0,40),me=FB.user.uid;
   const ex=FR.list.find(f=>f.id===fid);if(ex&&ex.status==='accepted')throw new Error(`${fname} est déjà votre ami.`);
-  if(ex&&ex.status==='pending'){await acceptFriend(fid);return `${fname} vous avait déjà invité : vous êtes maintenant amis !`}
+  if(ex&&ex.status==='pending'){if(ask&&!confirm(`${fname} vous a invité. Devenir amis ?`))return '';await acceptFriend(fid);return `${fname} vous avait déjà invité : vous êtes maintenant amis !`}
+  if(ask&&!confirm(`Envoyer une demande d'ami à ${fname} ?`))return '';
   await fcol(me).doc(fid).set({status:'sent',name:fname,at:TS()});
-  try{await fcol(fid).doc(me).set({status:'pending',name:myName(),at:TS()})}catch(e){await fcol(me).doc(fid).delete().catch(()=>{});throw new Error('Demande impossible (déjà envoyée ?).')}
+  const req={status:'pending',name:myName(),at:TS()},his=fcol(fid).doc(me);   // le code prouve qu'on connaît la personne (sans code : anciennes règles)
+  try{await his.set(Object.assign({code},req)).catch(e=>{denied(e);return his.set(req)})}catch(e){await fcol(me).doc(fid).delete().catch(()=>{});throw new Error('Demande impossible (déjà envoyée ?).')}
   await loadFriends();return `Demande envoyée à ${fname}.`}
-async function acceptFriend(fid){const me=FB.user.uid;await fcol(me).doc(fid).update({status:'accepted',at:TS()});await fcol(fid).doc(me).update({status:'accepted',name:myName(),at:TS()});await loadFriends();pushStats()}
-async function removeFriend(fid){const me=FB.user.uid;await fcol(me).doc(fid).delete().catch(()=>{});await fcol(fid).doc(me).delete().catch(()=>{});await loadFriends()}
+async function acceptFriend(fid){const me=FB.user.uid,b=FB.db.batch();b.update(fcol(me).doc(fid),{status:'accepted',at:TS()});b.update(fcol(fid).doc(me),{status:'accepted',name:myName(),at:TS()});
+  try{await b.commit()}catch(e){if(!/permission-denied|not-found/.test(e.code||''))throw e;await fcol(me).doc(fid).delete().catch(()=>{});await loadFriends();throw {code:'x/annule',message:authMsg({code:'x/annule'})}}
+  await loadFriends();pushStats()}
+// l'ami retiré quitte aussi mes sorties de groupe, et je quitte les siennes
+async function removeFriend(fid){const me=FB.user.uid;if(FR.list.some(f=>f.id===fid&&f.status==='accepted'))await eachDoc(FB.db.collection('outings').where('members','array-contains',me),async d=>{const o=d.data();if(o.by===me&&o.members.includes(fid))await dropFrom(d,fid);else if(o.by===fid)await dropFrom(d,me)});
+  await fcol(me).doc(fid).delete();await fcol(fid).doc(me).delete();await loadFriends()}
 // --- sorties de groupe ---
 const outOk=o=>o.by===FB.user.uid||FR.list.some(f=>f.id===o.by&&f.status==='accepted');   // une invitation d'un inconnu n'est jamais affichée
 function icsFor(o){const d=(o.date||'').replace(/-/g,''),t=(o.time||'08:00').replace(':','')+'00',pad=n=>String(n).padStart(2,'0');
   const [h,mi]=(o.time||'08:00').split(':').map(Number),end=`${pad(Math.min(23,h+6))}${pad(mi)}00`;
-  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sommets de l'Est//FR\r\nBEGIN:VEVENT\r\nUID:${o.id}@sommets-quebec\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART;TZID=America/Toronto:${d}T${t}\r\nDTEND;TZID=America/Toronto:${d}T${end}\r\nSUMMARY:${(o.title||'Sortie').replace(/[,;\n]/g,' ')}\r\nDESCRIPTION:${(o.tn||'')+' - '+(o.mn||'')} https://sommets-quebec.github.io/#m-${o.mid}/t-${o.ti}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
+  const ics=v=>String(v||'').replace(/[\r\n]+/g,' ').replace(/[\\;,]/g,'\\$&');
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sommets de l'Est//FR\r\nBEGIN:VEVENT\r\nUID:${o.id}@sommets-quebec\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z\r\nDTSTART;TZID=America/Toronto:${d}T${t}\r\nDTEND;TZID=America/Toronto:${d}T${end}\r\nSUMMARY:${ics(o.title||'Sortie')}\r\nDESCRIPTION:${ics((o.tn||'')+' - '+(o.mn||''))} https://sommets-quebec.github.io/#m-${String(o.mid||'').replace(/[^a-z0-9-]/g,'')}/t-${+o.ti||0}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
 async function planOuting(m,k,t){const ok=await fbLoad();if(!ok||!FB.user){if(confirm('Pour organiser une sortie avec des amis, connectez-vous. Ouvrir la page du compte ?'))location.hash='compte';return}
   await loadFriends();const F=FR.list.filter(f=>f.status==='accepted');
   const box=$('#outf');if(!box)return;
@@ -2931,12 +3062,12 @@ PG.amis=async()=>{const ok=await fbLoad();
      <h2 class="s">Mes amis · ${acc.length}</h2>${acc.length?`<div id="facc">${acc.map(f=>`<div class="frow" data-fid="${esc(f.id)}"><span class="aav sm">${esc((f.name||'?').charAt(0).toUpperCase())}</span><div><b>${esc(f.name||'Ami')}</b><div class="sub fst">…</div></div><span style="flex:1"></span><button class="lk" data-rm="${esc(f.id)}" data-n="${esc(f.name||'')}">Retirer</button></div>`).join('')}</div>`:'<p class="sub">Partagez votre code ou votre lien : dès que votre ami accepte, vous voyez ses sorties.</p>'}
      ${sent.length?`<h2 class="s">Demandes envoyées</h2>${sent.map(f=>`<div class="frow"><b>${esc(f.name||'Membre')}</b><span class="sub">en attente</span><span style="flex:1"></span><button class="lk" data-rm="${esc(f.id)}">Annuler</button></div>`).join('')}`:''}
      <div class="fshare"><label><input type="checkbox" id="fshr"${shareOn()?' checked':''}> <b>Partager mes sorties avec mes amis</b></label><span class="sub">Désactivé par défaut. Si vous l'activez, vos amis acceptés voient les sommets, randonnées et voies que vous cochez, vos avis et vos progrès dans les défis.</span></div>`;
-    $('#fshr').onchange=async e=>{const v=e.target.checked;FB.prof=Object.assign({},FB.prof,{share:v});await uref(FB.user.uid).update({share:v}).catch(()=>{});if(v)pushStats();else await FB.db.collection('stats').doc(FB.user.uid).delete().catch(()=>{});toast(v?'Vos amis verront vos prochaines sorties.':'Partage désactivé.')};
+    $('#fshr').onchange=e=>setShare(e.target.checked,e.target);
     $('#fcopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Lien copié : envoyez-le à vos amis.')}catch(e){prompt('Copiez ce lien :',link)}};
     const sh=$('#fshare');if(sh)sh.onclick=()=>navigator.share({title:'Sommets de l\'Est',text:`Ajoute-moi comme ami sur Sommets de l'Est (code ${FB.code})`,url:link}).catch(()=>{});
     $('#fadd').onsubmit=async e=>{e.preventDefault();$('#ferr').textContent='';try{const m=await addFriendByCode($('#fcin').value);toast(m);PG.amis()}catch(x){$('#ferr').textContent=x.message||authMsg(x)}};
     B.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await acceptFriend(b.dataset.acc);toast('Vous êtes maintenant amis !');PG.amis()}catch(x){alert(authMsg(x))}});
-    B.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(b.dataset.n!=null&&!confirm(`Retirer ${b.dataset.n} de vos amis ?`))return;await removeFriend(b.dataset.rm);PG.amis()});
+    B.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(b.dataset.n!=null&&!confirm(`Retirer ${b.dataset.n} de vos amis ?`))return;try{await removeFriend(b.dataset.rm)}catch(x){alert(authMsg(x))}PG.amis()});
     for(const r of B.querySelectorAll('#facc .frow')){FB.db.collection('stats').doc(r.dataset.fid).get().then(s=>{const d=s.exists?s.data():null;r.querySelector('.fst').textContent=d?`${num(d.np)} sommets · ${num(d.nt)} randonnées${num(d.nv)?' · '+num(d.nv)+' voies':''}`:'pas encore de sorties'}).catch(()=>{r.querySelector('.fst').textContent=''})}}
   else if(amisTab==='feed'){const ids=[FB.user.uid,...acc.map(f=>f.id)];const all=[];
     await Promise.all(ids.map(id=>FB.db.collection('activity').doc(id).collection('items').orderBy('at','desc').limit(15).get().then(s=>s.docs.forEach(d=>all.push(Object.assign({uid:id},d.data())))).catch(()=>{})));
@@ -2965,11 +3096,11 @@ PG.amis=async()=>{const ok=await fbLoad();
 // lien d'invitation : #ami-CODE
 async function handleInvite(code){const ok=await fbLoad();if(!ok)return;if(!FB.user){LS.set('pendInvite',code);toast('Connectez-vous pour ajouter cet ami.');location.replace('#compte');return}
   if(!FB.code)await ensureProfile();await loadFriends();
-  try{const m=await addFriendByCode(code);toast(m)}catch(x){toast(x.message||authMsg(x))}amisTab='list';location.replace('#amis')}
+  try{const m=await addFriendByCode(code,true);if(m)toast(m)}catch(x){toast(x.message||authMsg(x))}amisTab='list';location.replace('#amis')}
 
 
 // --- fenêtre de bienvenue : proposer de créer un compte dès la première visite ---
-const AGE_OK=()=>[...document.querySelectorAll('.agechk')].some(c=>c.checked&&c.offsetParent!==null)||LS.get('age14',false);
+const AGE_OK=()=>[...document.querySelectorAll('.agechk')].some(c=>c.checked&&c.offsetParent!==null)||!!FB.ageOk;
 let authReadyRes;const authReady=new Promise(r=>authReadyRes=r);
 async function maybeWelcome(force){if(!force&&LS.get('welcome',null))return;if(!FB.cfg||!FB.cfg.apiKey)return;
   if(!LS.get('fbu',false)&&!FB.ready){await new Promise(r=>setTimeout(r,1200));if(!$('#tos').hidden)return;showWelcome('up');return}
@@ -2988,6 +3119,11 @@ function showWelcome(mode){const W=$('#wel'),f=$('#welf'),err=f.querySelector('.
 
 
 // --- contact et demandes liées aux renseignements personnels ---
+// un message toutes les 20 secondes au plus pour tout le site (frein anti-pourriel) : on attend son tour, trois essais
+async function sendContact(o){for(let i=0;;i++){const c=FB.db.collection('contacts').doc(),b=FB.db.batch();b.set(c,o);b.set(FB.db.collection('limits').doc('contacts'),{at:TS(),id:c.id});
+    try{return await b.commit()}catch(e){denied(e)}
+    if(!i)try{return await c.set(o)}catch(e){denied(e)}   // anciennes règles
+    if(i>1)throw {code:'x/occupe'};await new Promise(r=>setTimeout(r,21e3+Math.random()*4e3))}}
 PG.contact=async()=>{page(`<div class="acc"><h1>Nous joindre</h1><p class="sub">Pour une question, une correction ou une demande liée à vos renseignements personnels (accès, rectification, suppression, retrait du consentement, plainte). L'administrateur du site, responsable de la protection des renseignements personnels, répond dans un délai de 30 jours.</p>
   <form id="cf" class="aform"><label>Sujet<select name="t" style="font:16px Barlow,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit"><option value="vie-privee">Renseignements personnels (accès, suppression, plainte…)</option><option value="question">Question ou suggestion</option><option value="donnees">Erreur dans un sentier ou une voie</option><option value="autre">Autre</option></select></label>
   <label>Votre courriel (pour la réponse)<input name="e" type="email" required maxlength="200" autocomplete="email"></label>
@@ -2997,7 +3133,8 @@ PG.contact=async()=>{page(`<div class="acc"><h1>Nous joindre</h1><p class="sub">
   const f=$('#cf'),err=f.querySelector('.aerr');if(FB.user&&FB.user.email)f.e.value=FB.user.email;
   f.onsubmit=async e=>{e.preventDefault();err.textContent='';const ok=await fbLoad();if(!ok){err.textContent='Envoi impossible ici. Réessayez sur sommets-quebec.github.io.';return}
     const em=f.e.value.trim(),msg=f.m.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)||msg.length<5){err.textContent='Indiquez un courriel valide et un message.';return}
-    try{await FB.db.collection('contacts').add({type:f.t.value,email:em.slice(0,200),text:msg.slice(0,1900),uid:FB.user?FB.user.uid:'',status:'nouveau',at:TS()});f.innerHTML='<p class="tripr">Merci ! Votre message a été envoyé. Vous recevrez une réponse par courriel.</p>'}catch(x){err.textContent='Envoi impossible : '+authMsg(x)}}};
+    const bt=f.querySelector('.abtn');bt.disabled=true;bt.textContent='Envoi…';
+    try{await sendContact({type:f.t.value,email:em.slice(0,200),text:msg.slice(0,1900),uid:FB.user?FB.user.uid:'',status:'nouveau',at:TS()});f.innerHTML='<p class="tripr">Merci ! Votre message a été envoyé. Vous recevrez une réponse par courriel.</p>'}catch(x){err.textContent='Envoi impossible : '+authMsg(x);bt.disabled=false;bt.textContent='Envoyer'}}};
 
 // --- page « Mon compte » ---
 PG.compte=async()=>{const ok=await fbLoad();
@@ -3029,20 +3166,24 @@ PG.compte=async()=>{const ok=await fbLoad();
    <p class="sub">Mon code d'ami : <b>${esc(FB.code||'…')}</b></p>
    <h2 class="s">Mes données</h2><p class="sub">Votre carnet et vos traces sont synchronisés ; vos photos restent sur chaque appareil. « Télécharger mes données » vous remet tout ce que le site garde sur vous en ligne (profil, carnet, traces, avis, amis, sorties).</p>
    <div class="acts"><button id="aexp">⤓ Télécharger mes données</button></div>
-   <div class="acts"><button id="adel" class="danger">Supprimer mon compte et mes données</button></div>
+   <div class="acts"><button id="adel" class="danger">Supprimer mon compte et mes données</button></div><div id="adbox"></div>
    <p class="note">Identifiant : <code>${esc(u.uid)}</code><br>Administrateur : ${FB.admin?'oui':'non'+(FB.admInfo?' — '+esc(FB.admInfo):'')}</p></div>`);
-  $('#ashare').onchange=async e=>{const v=e.target.checked;FB.prof=Object.assign({},FB.prof,{share:v});await uref(u.uid).update({share:v}).catch(()=>{});if(v)pushStats();else FB.db.collection('stats').doc(u.uid).delete().catch(()=>{});toast(v?'Vos amis verront vos sorties.':'Vos nouvelles sorties ne seront plus partagées.')};
-  $('#aout').onclick=async()=>{await FB.auth.signOut();toast('Vous êtes déconnecté. Votre carnet reste aussi dans ce navigateur.')};
+  $('#ashare').onchange=e=>setShare(e.target.checked,e.target);
+  $('#aout').onclick=async e=>{e.target.disabled=true;await Promise.race([cloudSync().catch(()=>{}),new Promise(res=>setTimeout(res,5000))]);FB.leaving=true;try{await FB.auth.signOut();await onAuth(null)}catch(x){alert(authMsg(x))}finally{FB.leaving=false}};
   $('#aren').onclick=async()=>{const v=prompt('Votre nom ou surnom',p.name||'');if(v==null)return;const n=v.trim().slice(0,40);await uref(u.uid).update({name:n}).catch(()=>{});FB.prof=Object.assign({},p,{name:n});await u.updateProfile({displayName:n}).catch(()=>{});await ensureProfile().catch(e=>console.warn('profil',e));if(n&&myName()!==n)toast('Ce nom est réservé : les autres membres verront « Membre ».');acctBtn();PG.compte()};
   const av=$('#aver');if(av)av.onclick=async()=>{await u.sendEmailVerification(VERIF()).then(()=>toast('Courriel de confirmation envoyé à '+u.email+'.')).catch(e=>toast(authMsg(e)))};
   $('#aexp').onclick=async()=>{const db=FB.db,r=uref(u.uid),o={exporte_le:new Date().toISOString(),compte:{uid:u.uid,courriel:u.email}};
     const g=async(f,k)=>{try{o[k]=await f()}catch(e){o[k]='non disponible'}};const D=s=>s.docs.map(d=>Object.assign({id:d.id},d.data()));
     await g(async()=>(await r.get()).data(),'profil');await g(async()=>(await db.collection('profiles').doc(u.uid).get()).data(),'profil_public');
     await g(async()=>D(await r.collection('data').get()),'carnet');await g(async()=>D(await r.collection('tracks').get()),'traces');
-    await g(async()=>D(await db.collection('reviews').where('uid','==',u.uid).get()),'avis');await g(async()=>D(await fcol(u.uid).get()),'amis');
+    await g(async()=>D(await db.collection('reviews').where('uid','==',u.uid).get()),'avis');await g(async()=>D(await db.collection('reviewPhotos').where('uid','==',u.uid).get()),'photos_des_avis');await g(async()=>D(await fcol(u.uid).get()),'amis');
     await g(async()=>D(await db.collection('activity').doc(u.uid).collection('items').get()),'activite');await g(async()=>D(await db.collection('outings').where('members','array-contains',u.uid).get()),'sorties');
     saveFile('mes-donnees-sommets.json',JSON.stringify(o,(k,v)=>v&&v.toDate?v.toDate().toISOString():v,1))};
-  $('#adel').onclick=async()=>{if(!confirm('Supprimer définitivement votre compte et les données gardées en ligne ? (Le carnet de ce navigateur n\'est pas effacé.)'))return;try{await deleteMe();toast('Compte supprimé.');location.hash='carnet'}catch(e){alert(authMsg(e))}}};
+  $('#adel').onclick=()=>{const pw=withPw(u),box=$('#adbox');
+    box.innerHTML=`<form class="aform" novalidate><b>Supprimer définitivement votre compte ?</b><p class="sub">Votre profil, votre carnet en ligne, vos traces, vos amis, vos avis et vos sorties seront effacés. Le carnet de ce navigateur n'est pas effacé.</p>${pw?'<label>Votre mot de passe<input name="p" type="password" autocomplete="current-password" required></label>':'<p class="sub">Google vous demandera de confirmer que c\'est bien vous.</p>'}<p class="aerr" role="alert"></p><div class="acts"><button type="submit" class="danger" id="adyes">Supprimer définitivement</button><button type="button" id="adno">Annuler</button></div></form>`;
+    const f=box.querySelector('form'),err=f.querySelector('.aerr');if(pw)f.p.focus();$('#adno').onclick=()=>{box.innerHTML=''};
+    f.onsubmit=async e=>{e.preventDefault();err.textContent='';if(pw&&!f.p.value){err.textContent='Entrez un mot de passe.';return}const b=$('#adyes');b.disabled=true;
+      try{await reauth(pw?f.p.value:'');b.textContent='Suppression…';await deleteMe();toast('Compte supprimé.');location.hash='carnet'}catch(x){err.textContent=authMsg(x);b.disabled=false;b.textContent='Supprimer définitivement'}}}};
 // --- annonce de l'administrateur ---
 // annonce du site : lecture publique légère (API REST), sans charger Firebase
 async function loadAnnLite(){if(!FB.cfg||!FB.cfg.projectId)return;try{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FB.cfg.projectId}/databases/(default)/documents/announcements/current`);if(!r.ok)return;const f=(await r.json()).fields||{};
@@ -3054,6 +3195,15 @@ async function report(what){const ok=await fbLoad();if(!ok||!FB.user){if(confirm
   const t=prompt(`Signaler un problème : ${what}\n\nDécrivez-le (sentier fermé, tracé faux, voie mal placée…) :`);if(!t||!t.trim())return;
   try{await FB.db.collection('reports').add({uid:FB.user.uid,name:myName(),where:location.hash.slice(1,121),what:String(what).slice(0,200),text:t.trim().slice(0,1900),status:'nouveau',at:TS()});toast('Merci ! Votre signalement a été envoyé.')}catch(e){toast('Envoi impossible : '+authMsg(e))}}
 // --- espace administrateur ---
+// Efface tout ce qu'un membre a en ligne. L'administrateur ne peut pas lire le carnet ni les traces : il les efface par leur identifiant (users.trk, users.out).
+async function eraseMember(id){const db=FB.db,r=uref(id),U=(await r.get()).data()||{},left=[],step=async(n,f)=>{try{await f()}catch(e){console.warn('effacement',n,e);left.push(n)}};
+  const trk=Array.isArray(U.trk)?U.trk:[],out=Array.isArray(U.out)?U.out:null;
+  await step('carnet',()=>r.collection('data').doc('carnet').delete());await step('traces',async()=>{for(const t of trk)await r.collection('tracks').doc(String(t)).delete();if(num(U.ntr)>trk.length)throw new Error('identifiants inconnus')});
+  await step('sorties',async()=>{for(const o of out||[])await db.collection('outings').doc(String(o)).delete();if(!out)throw new Error('identifiants inconnus')});
+  await step('avis',()=>eachDoc(db.collection('reviews').where('uid','==',id),d=>delReview(d.id)));await step('signalements',()=>eachDoc(db.collection('reports').where('uid','==',id)));
+  await step('amis',()=>eachDoc(fcol(id),async d=>{await fcol(d.id).doc(id).delete();await d.ref.delete()}));await step('activité',()=>eachDoc(db.collection('activity').doc(id).collection('items')));
+  await step('statistiques',()=>db.collection('stats').doc(id).delete());await step('profil',async()=>{const q=await db.collection('profiles').doc(id).get();if(q.exists){if(q.data().code)await cref(q.data().code).delete();await q.ref.delete()}});
+  if(!left.includes('traces')&&!left.includes('sorties'))await step('fiche du membre',()=>r.delete());return left}
 let admTab='users';
 PG.admin=async()=>{const ok=await fbLoad();if(!ok||!FB.user||!FB.admin){page(`<h1>Administration</h1><p class="sub">${!ok?'Les comptes ne sont pas activés ici.':!FB.user?'Connectez-vous avec le compte administrateur.':'Ce compte n\'est pas administrateur.'}</p><div class="qa"><button data-go="compte">Mon compte</button></div>`);return}
   page(`<h1>Administration</h1><div class="seg" id="admt" style="max-width:640px">${[['users','Utilisateurs'],['msg','Messages'],['rev','Avis'],['ann','Annonce'],['rep','Signalements'],['stats','Stats']].map(([k,n])=>`<button data-t="${k}" aria-pressed="${admTab===k}">${n}</button>`).join('')}</div><div id="admb"><p class="sub">Chargement…</p></div>`);
@@ -3064,10 +3214,10 @@ PG.admin=async()=>{const ok=await fbLoad();if(!ok||!FB.user||!FB.admin){page(`<h
     B.innerHTML=`<p class="sub">${L.length} compte${L.length>1?'s':''}${L.length>=500?' (500 plus récents)':''}.</p><div class="tools"><input id="uq" type="search" placeholder="Chercher un nom ou un courriel" style="flex:1;max-width:420px"></div>
      <div style="overflow-x:auto"><table class="tb" id="utb"><thead><tr><th>Nom</th><th>Courriel</th><th>Inscrit</th><th>Vu</th><th class="num">Sommets</th><th class="num">Randos</th><th>État</th><th></th></tr></thead><tbody>${L.map(u=>`<tr data-q="${esc(norm((u.name||'')+' '+(u.email||'')))}"><td><b>${esc(u.name||'–')}</b></td><td>${esc(u.email||'')}</td><td>${dt(u.createdAt)}</td><td>${dt(u.lastSeen)}</td><td class="num">${num(u.np)}</td><td class="num">${num(u.nt)}</td><td>${u.blocked?'<b>suspendu</b>':'actif'}</td>
       <td><button class="lk" data-blk="${esc(u.id)}" data-v="${u.blocked?0:1}">${u.blocked?'Réactiver':'Suspendre'}</button> · <button class="lk" data-del="${esc(u.id)}" data-n="${esc(u.name||u.email||u.id)}">Effacer ses données</button></td></tr>`).join('')}</tbody></table></div>
-     <p class="note">« Suspendre » empêche la synchronisation et les signalements. « Effacer ses données » supprime son carnet en ligne et son profil ; pour supprimer aussi le compte de connexion, utilisez la console Firebase (Authentication › Utilisateurs).</p>`;
+     <p class="note">« Suspendre » empêche la synchronisation et les signalements. « Effacer ses données » supprime son profil, son carnet, ses traces, ses amis, ses avis, ses signalements et ses sorties ; pour supprimer aussi le compte de connexion, utilisez la console Firebase (Authentication › Utilisateurs).</p>`;
     $('#uq').oninput=e=>{const v=norm(e.target.value.trim());B.querySelectorAll('#utb tbody tr').forEach(r=>r.hidden=v&&!r.dataset.q.includes(v))};
     B.querySelectorAll('[data-blk]').forEach(b=>b.onclick=async()=>{if(b.dataset.blk===FB.user.uid)return alert('Vous ne pouvez pas suspendre votre propre compte.');const on=b.dataset.v==='1',bl=FB.db.collection('blocked').doc(b.dataset.blk);await (on?bl.set({at:TS()}):bl.delete()).catch(e=>console.warn('suspension',e));await uref(b.dataset.blk).update({blocked:on});PG.admin()});
-    B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm(`Effacer les données en ligne de « ${b.dataset.n} » ?`))return;const r=uref(b.dataset.del);for(const c of ['data','tracks']){const s=await r.collection(c).get();for(const d of s.docs)await d.ref.delete()}await r.delete();PG.admin()})}
+    B.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm(`Effacer les données en ligne de « ${b.dataset.n} » ?`))return;b.disabled=true;b.textContent='Effacement…';const left=await eraseMember(b.dataset.del).catch(e=>[authMsg(e)]);alert(left.length?'Pas effacé : '+left.join(', ')+'. À terminer dans la console Firebase.':'Toutes ses données en ligne sont effacées.');PG.admin()})}
   else if(admTab==='msg'){const s=await FB.db.collection('contacts').limit(300).get();const L=s.docs.map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>((b.at&&b.at.toMillis&&b.at.toMillis())||0)-((a.at&&a.at.toMillis&&a.at.toMillis())||0));
     const TT={'vie-privee':'Renseignements personnels','question':'Question','donnees':'Erreur de données','autre':'Autre'};
     B.innerHTML=`<p class="sub">Les demandes liées aux renseignements personnels doivent recevoir une réponse dans les 30 jours. Supprimez le message une fois traité.</p>`+(L.length?L.map(r=>`<div class="rrow${r.status==='traité'?' done':''}"><div><b>${esc(TT[r.type]||r.type||'')}</b> <span class="sub">· <a href="mailto:${encodeURIComponent(r.email||'')}">${esc(r.email||'')}</a> · ${r.at&&r.at.toDate?r.at.toDate().toLocaleString('fr-CA'):''} · ${esc(r.status||'')}</span></div><p></p><div class="acts"><button data-ms="${esc(r.id)}">${r.status==='traité'?'Rouvrir':'Marquer traité'}</button><button data-md="${esc(r.id)}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun message.</p>');
@@ -3075,10 +3225,10 @@ PG.admin=async()=>{const ok=await fbLoad();if(!ok||!FB.user||!FB.admin){page(`<h
     B.querySelectorAll('[data-ms]').forEach(b=>b.onclick=async()=>{const r=L.find(x=>x.id===b.dataset.ms);await FB.db.collection('contacts').doc(r.id).update({status:r.status==='traité'?'nouveau':'traité'});PG.admin()});
     B.querySelectorAll('[data-md]').forEach(b=>b.onclick=async()=>{if(confirm('Supprimer ce message ?')){await FB.db.collection('contacts').doc(b.dataset.md).delete();PG.admin()}})}
   else if(admTab==='rev'){const s=await FB.db.collection('reviews').orderBy('at','desc').limit(150).get();const L=s.docs.map(d=>Object.assign({id:d.id},d.data()));
-    B.innerHTML=L.length?L.map(r=>`<div class="rrow"><div><span class="stars">${starsTxt(r.rating||0)}</span> <b>${esc(r.tn||'')}</b> <span class="sub">· ${esc(r.mn||'')} · ${esc(r.name||'')} · ${r.at&&r.at.toDate?r.at.toDate().toLocaleString('fr-CA'):''}${r.cond?' · '+esc(condTxt(r.cond)):''}</span></div><p></p>${okPhoto(r.photo)?`<img src="${esc(r.photo)}" alt="" style="max-height:120px;border-radius:6px">`:''}
+    B.innerHTML=L.length?L.map(r=>`<div class="rrow"><div><span class="stars">${starsTxt(r.rating||0)}</span> <b>${esc(r.tn||'')}</b> <span class="sub">· ${esc(r.mn||'')} · ${esc(r.name||'')} · ${r.at&&r.at.toDate?r.at.toDate().toLocaleString('fr-CA'):''}${r.cond?' · '+esc(condTxt(r.cond)):''}</span></div><p></p>
       <div class="acts"><button data-go="m-${esc(r.mid||'')}/t-${+r.ti||0}">Voir le sentier</button><button data-rvd="${esc(r.id)}">Supprimer</button></div></div>`).join(''):'<p class="sub">Aucun avis.</p>';
-    B.querySelectorAll('.rrow p').forEach((p,i)=>p.textContent=L[i].text||'');
-    B.querySelectorAll('[data-rvd]').forEach(b=>b.onclick=async()=>{if(confirm('Supprimer cet avis ?')){await FB.db.collection('reviews').doc(b.dataset.rvd).delete();PG.admin()}})}
+    B.querySelectorAll('.rrow p').forEach((p,i)=>{p.textContent=L[i].text||'';const x=document.createElement('div');x.className='rv';x.style.cssText='border:0;padding:0';reviewPhoto(x,L[i]);p.after(x)});
+    B.querySelectorAll('[data-rvd]').forEach(b=>b.onclick=async()=>{if(confirm('Supprimer cet avis ?')){try{await delReview(b.dataset.rvd)}catch(x){alert(authMsg(x))}PG.admin()}})}
   else if(admTab==='ann'){const s=await FB.db.collection('announcements').doc('current').get(),a=s.exists?s.data():{text:'',on:false};
     B.innerHTML=`<p class="sub">Message affiché en haut du site pour tous les visiteurs (ex. : « Sentier X fermé jusqu'au 15 mai »).</p><textarea id="antx" rows="3" maxlength="300" style="width:100%;max-width:640px;font:16px Barlow,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit"></textarea>
      <label class="sub" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="anon"${a.on?' checked':''}> Afficher l'annonce</label><div class="acts"><button id="ansv">Enregistrer</button></div>`;
@@ -3096,7 +3246,7 @@ PG.admin=async()=>{const ok=await fbLoad();if(!ok||!FB.user||!FB.admin){page(`<h
     B.innerHTML=`<div class="facts" style="max-width:760px;grid-template-columns:repeat(4,minmax(0,1fr))"><div><b>${U.length}</b><span>comptes</span></div><div><b>${act}</b><span>actifs (30 jours)</span></div><div><b>${U.reduce((a,u)=>a+num(u.np),0)}</b><span>sommets cochés</span></div><div><b>${U.reduce((a,u)=>a+num(u.nt),0)}</b><span>randos faites</span></div></div>
      <div class="tops" style="margin-top:20px"><div><h2>Sommets les plus gravis</h2><ol>${top.map(([k,n])=>`<li>${esc(pn(k))}<small>${n} membre${n>1?'s':''}</small></li>`).join('')||'<li>—</li>'}</ol></div><div><h2>Randonnées les plus faites</h2><ol>${tt.map(([k,n])=>`<li>${esc(tn(k))}<small>${n} membre${n>1?'s':''}</small></li>`).join('')||'<li>—</li>'}</ol></div></div>`}
   }catch(e){B.innerHTML=`<p class="tripr bad">Erreur : ${esc(e.message||e)}. Vérifiez que les règles Firestore (firestore.rules) sont publiées.</p>`}};
-loadAnnLite();if(LS.get('fbu',false)||LS.get('pendInvite',null))fbLoad();acctBtn();if(LS.get('tos',null)===TOSV&&location.hash!=='#legal')maybeWelcome();
+if(!LS.get('fbu',false))leaveAccount(true);loadAnnLite();if(LS.get('fbu',false)||LS.get('pendInvite',null))fbLoad();acctBtn();if(LS.get('tos',null)===TOSV&&location.hash!=='#legal')maybeWelcome();
 
 PG.liste=()=>{
   page(`<h1>Tableau des sommets</h1><p class="sub">Les ${M.length} sommets et sites du site. Cliquez sur un en-tête pour trier, sur une ligne pour ouvrir la carte 3D. Cochez ceux que vous avez gravis.</p>
@@ -3174,16 +3324,16 @@ PG.carnet=async()=>{
     ...td.map(([k,t])=>({d:CK.t[k],h:journalEntry('t',k,t.n,`Randonnée · ${esc(t.m.n)} · ${t.km.toLocaleString('fr-CA')} km · +${fmt(t.up)} m`,`m-${t.id}/t-${t.i}`)}))].sort((a,b)=>b.d.localeCompare(a.d));
   const R=Object.entries(CK.r);const V=Object.keys(CK.v);if(V.length){const S=await climbData();const idx={};for(const s of S)for(const c of s.c)for(const r of c.r)idx[r[4]]=[r,c,s];
     for(const u of V){const x=idx[u];if(x)J.push({d:CK.v[u],h:journalEntry('v',u,x[0][0],`Voie d'escalade · ${x[0][1]?esc(x[0][1])+' · ':''}${esc(x[1].n)}, ${esc(x[2].n)}`,'esc-'+x[2].i)})}J.sort((a,b)=>b.d.localeCompare(a.d))}
-  page(`<h1>Mon carnet</h1><p class="sub">Vos sommets, randonnées, itinéraires et traces, enregistrés dans ce navigateur seulement (rien n'est envoyé).</p>
+  page(`<h1>Mon carnet</h1><p class="sub">${SUID?'Vos sommets, randonnées, itinéraires et traces, gardés dans ce navigateur et synchronisés avec votre compte en ligne.':'Vos sommets, randonnées, itinéraires et traces, enregistrés dans ce navigateur seulement (rien n\'est envoyé).'}</p>
    <div class="facts" style="max-width:900px;grid-template-columns:repeat(6,minmax(0,1fr))"><div><b>${g.length+extra.length}</b><span>sommets gravis</span></div><div><b>${td.length}</b><span>randonnées faites</span></div><div><b>${V.length}</b><span>voies grimpées</span></div><div><b>${TRACKS.length}</b><span>traces GPX</span></div><div><b>${km.toLocaleString('fr-CA',{maximumFractionDigits:1})} km</b><span>parcourus</span></div><div><b>+${fmt(up)} m</b><span>dénivelé cumulé</span></div></div>
-   <p class="sub">${FB.user?`Connecté : ${esc((FB.prof&&FB.prof.name)||FB.user.email||'')} · carnet synchronisé en ligne. <button class="lglink" data-go="compte">Mon compte</button>`:`<button class="lglink" data-go="compte">Créez un compte</button> pour retrouver votre carnet sur tous vos appareils.`}</p>
+   <p class="sub">${FB.user?`Connecté : ${esc((FB.prof&&FB.prof.name)||FB.user.email||'')} · <span>${esc(FB.sync||'')}</span> <button class="lglink" data-go="compte">Mon compte</button>`:`<button class="lglink" data-go="compte">Créez un compte</button> pour retrouver votre carnet sur tous vos appareils.`}</p>
    <div class="qa" style="margin:14px 0 4px"><button data-go="amis">Amis et sorties de groupe</button><button data-go="cat-carnet">Voir mes sommets sur la carte 3D</button><label class="o impbtn" style="margin:0">⤒ Importer un GPX (montre, Strava)<input type="file" accept=".gpx,application/gpx+xml" multiple hidden class="gpxin"></label></div>
    <h2 class="s" style="font-size:20px;margin-top:26px">Mes défis</h2><div class="cgrid">${defisHtml(false)}</div>
    <h2 class="s" style="font-size:20px;margin-top:26px">Journal</h2><p class="sub">Ouvrez une sortie pour changer la date, écrire des notes et ajouter des photos.</p>
    ${J.length?J.map(x=>x.h).join(''):'<p class="sub">Cochez « Gravi » sur un sommet ou « Fait » sur une randonnée pour commencer votre journal.</p>'}
    <div class="tops" style="margin-top:26px">
-    <div><h2>Mes traces GPX</h2>${li(TRACKS.slice().sort((a,b)=>b.d.localeCompare(a.d)),t=>`<li><button data-go="trace-${t.id}">${esc(t.n)}</button><small>${t.d} · ${t.km.toLocaleString('fr-CA')} km · +${fmt(t.up)} m${t.dur?' · '+hm(t.dur):''}</small></li>`)}</div>
-    <div><h2>Mes itinéraires</h2>${li(R,([id,o])=>{const m=M.find(x=>x.id===o.m);return `<li><button data-go="m-${o.m}/r-${id}">${esc(o.n)}</button><small>${m?esc(m.n)+' · ':''}${o.km.toLocaleString('fr-CA')} km · +${fmt(o.up)} m · ${hm(TT(o.km,o.up,o.dn))}${o.loop?' · boucle':''} <button class="lk" data-rdel="${id}" style="font-weight:400;font-size:12px">✕ supprimer</button></small></li>`})}</div>
+    <div><h2>Mes traces GPX</h2>${li(TRACKS.slice().sort((a,b)=>b.d.localeCompare(a.d)),t=>`<li><button data-go="trace-${esc(t.id)}">${esc(t.n)}</button><small>${t.d} · ${t.km.toLocaleString('fr-CA')} km · +${fmt(t.up)} m${t.dur?' · '+hm(t.dur):''}</small></li>`)}</div>
+    <div><h2>Mes itinéraires</h2>${li(R,([id,o])=>{const m=M.find(x=>x.id===o.m);return `<li><button data-go="m-${esc(o.m)}/r-${esc(id)}">${esc(o.n)}</button><small>${m?esc(m.n)+' · ':''}${o.km.toLocaleString('fr-CA')} km · +${fmt(o.up)} m · ${hm(TT(o.km,o.up,o.dn))}${o.loop?' · boucle':''} <button class="lk" data-rdel="${esc(id)}" style="font-weight:400;font-size:12px">✕ supprimer</button></small></li>`})}</div>
     <div><h2>Sommets à faire</h2>${li(w,m=>`<li><button data-go="m-${m.id}">${esc(m.n)}</button><small>${fmt(m.alt||m.dem)} m · ${esc(m.t)}</small></li>`)}</div>
     <div><h2>Randonnées à faire</h2>${li(tw,t=>`<li><button data-go="m-${t.id}/t-${t.i}">${esc(t.n)}</button><small>${esc(t.m.n)} · ${t.km.toLocaleString('fr-CA')} km · +${fmt(t.up)} m · ${hm(TT(t.km,t.up,t.dn)+TT(t.km,t.dn,t.up))} aller-retour</small></li>`)}</div>
    </div>
@@ -3191,8 +3341,11 @@ PG.carnet=async()=>{
    <p class="note"><button class="lglink" data-go="legal">Mentions légales, conditions et confidentialité</button> · <button class="lglink" data-go="contact">Nous joindre</button></p>
    <p class="note">L'export contient vos coches, dates, notes, itinéraires et traces. Les photos restent dans ce navigateur.</p>`);
   $('#cexp').onclick=()=>saveFile('carnet-sommets.json',JSON.stringify(Object.assign({},CK,{tracks:TRACKS}),null,1));
-  $('#cimp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());for(const k of ['p','w','t','tw','n','r','v'])Object.assign(CK[k],o[k]||{});migCK();if(Array.isArray(o.tracks))for(const t of o.tracks)if(!TRACKS.some(x=>x.id===t.id))TRACKS.push(t);saveTracks();trackLines();saveCK();PG.carnet()}catch(x){alert('Fichier invalide')}};
-  $('#crst').onclick=()=>{if(confirm('Effacer tout le carnet (coches, notes, itinéraires et traces) ?')){for(const k of ['p','w','t','tw','n','r','v'])CK[k]={};TRACKS=[];saveTracks();trackLines();saveCK();PG.carnet()}};
+  $('#cimp').onchange=async e=>{const f=e.target.files[0];if(!f)return;let n=0,tot=0;try{if(f.size>3e7)throw 0;const o=JSON.parse(await f.text());if(!isObj(o))throw 0;const c=cleanCK(o);
+      for(const k of CKK){tot+=isObj(o[k])?Object.keys(o[k]).length:0;n+=Object.keys(c[k]).length;Object.assign(CK[k],c[k])}
+      const T0=Array.isArray(o.tracks)?o.tracks:[],T1=T0.map(cleanTrack).filter(Boolean);tot+=T0.length;n+=T1.length;if(tot&&!n)throw 0;migCK();for(const t of T1)if(!TRACKS.some(x=>x.id===t.id))TRACKS.push(t);
+      saveTracks();trackLines();saveCK();PG.carnet();toast(n<tot?`Carnet importé. Éléments abîmés ignorés : ${tot-n}.`:'Carnet importé.')}catch(x){alert('Fichier invalide')}};
+  $('#crst').onclick=()=>{if(confirm('Effacer tout le carnet (coches, notes, itinéraires et traces) ?')){for(const k of CKK)CK[k]={};TRACKS=[];if(SUID)LS.set('syncWipe',true);saveTracks();trackLines();saveCK();PG.carnet()}};
   document.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(confirm('Supprimer cet itinéraire ?')){delete CK.r[b.dataset.rdel];saveCK();PG.carnet()}});
 };
 addEventListener('ckchange',()=>{if(location.hash==='#carnet')PG.carnet()});
